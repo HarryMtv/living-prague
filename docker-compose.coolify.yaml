@@ -1,0 +1,61 @@
+# Docker Compose configuration for Coolify deployment (Living Prague).
+# In Coolify:
+#   - Build Pack: Docker Compose
+#   - Docker Compose Location: /docker-compose.coolify.yaml
+#   - Domains (on service "app"): https://prague.alaventus.com:8787
+# See docs/COOLIFY.md for environment variables and tile volume setup.
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        CITY: ${CITY:-prague}
+    restart: unless-stopped
+    init: true
+    command: ["node", "deploy/coolify-start.mjs"]
+    expose:
+      - "8787"
+    environment:
+      NODE_ENV: production
+      PORT: "8787"
+      HOST: 0.0.0.0
+      DATA_DIR: data
+      CITY: ${CITY:-prague}
+      PUBLIC_URL: ${PUBLIC_URL:-https://prague.alaventus.com}
+      # Use "proxy" behind Coolify's Traefik/Caddy, or "cloudflare" if Cloudflare Proxy (orange cloud) is in front
+      TRUST_PROXY: ${TRUST_PROXY:-proxy}
+      # Free Golemio API key for live PID vehicles, departure boards, P+R parking & bike counters
+      GOLEMIO_API_KEY: ${GOLEMIO_API_KEY:-}
+      # Optional: direct HTTPS URL to living-prague-city-*.tar (e.g. GitHub Release) for automatic first-boot download
+      TILES_URL: ${TILES_URL:-}
+      TILES_SHA256: ${TILES_SHA256:-}
+      # Optional tuning
+      MAX_CLIENTS: ${MAX_CLIENTS:-400}
+      STREAM_GZIP: ${STREAM_GZIP:-1}
+      AIRCRAFT_PROVIDER: ${AIRCRAFT_PROVIDER:-adsb.lol}
+      ADSB_LOL_API_KEY: ${ADSB_LOL_API_KEY:-}
+      DISABLE_ADAPTERS: ${DISABLE_ADAPTERS:-}
+    volumes:
+      - living_prague_data:/app/data
+      - living_prague_tiles:/app/web/public/city
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    pids_limit: 200
+    ulimits:
+      nofile: 16384
+    stop_grace_period: 15s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/health').then(r=>r.ok?r.json():process.exit(1)).then(h=>process.exit(h.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 120s
+      retries: 3
+
+volumes:
+  living_prague_data:
+  living_prague_tiles:

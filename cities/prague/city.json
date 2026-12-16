@@ -4,6 +4,7 @@
   "name": "Prague",
   "title": "Living Prague",
   "by": { "name": "Alaventus team", "url": "https://alaventus.com/" },
+  "home": "https://prague.alaventus.com",
   "repo": "https://github.com/HarryMtv/living-prague",
   "region": "Greater Prague",
   "description": "A miniature Prague that runs on the real city's data.",

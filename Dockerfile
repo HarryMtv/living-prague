@@ -28,6 +28,7 @@ COPY --chown=node:node server server
 COPY --chown=node:node shared shared
 COPY --chown=node:node registry registry
 COPY --chown=node:node cities cities
+COPY --chown=node:node deploy/coolify-start.mjs deploy/coolify-start.mjs
 RUN mkdir -p data web/public/city && chown -R node:node data web
 USER node
 EXPOSE 8787
