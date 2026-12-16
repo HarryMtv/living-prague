@@ -8,6 +8,9 @@
 !server
 !tests
 !web
+!deploy
+deploy/*
+!deploy/coolify-start.mjs
 web/public
 **/*.log
 **/.DS_Store
