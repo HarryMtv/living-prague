@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install the baked city (about 200 MB for Boston), from a release or a local file:
+# Install the baked city (about 135 MB for Prague), from a release or a local file:
 #   tools/get-city.sh                        download the version pinned in cities/<CITY>/tiles.env
 #   tools/get-city.sh path/to/city.tar       use a file you already have
 set -e

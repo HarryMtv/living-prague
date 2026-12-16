@@ -1,6 +1,6 @@
 /**
  * The place this build shows. Everything that names it lives in cities/<id>/; the engine reads it here.
- * CITY=<id> picks the folder (boston when unset). The browser bundle and the tests get the file inlined by
+ * CITY=<id> picks the folder (prague when unset). The browser bundle and the tests get the file inlined by
  * Vite (`__CITY__`); the server reads it from disk.
  */
 export interface Pose { x: number; z: number; dist: number; az: number; tilt: number }
@@ -10,11 +10,11 @@ export interface City {
   v: 1;
   /** folder name: lowercase letters, digits and hyphens */
   id: string;
-  /** "Boston" */
+  /** "Prague" */
   name: string;
-  /** "Living Boston" */
+  /** "Living Prague" */
   title: string;
-  /** the wider area in words, "Greater Boston" */
+  /** the wider area in words, "Greater Prague" */
   region: string;
   description: string;
   /** IANA time zone the city keeps */
@@ -115,7 +115,7 @@ export function cityId(): string {
   const p = (globalThis as any).process; let id = p?.env?.CITY;
   // the .env file is read later than this module, so look there for this one name
   if (!id) try { const fs = p?.getBuiltinModule?.('node:fs'), url = p?.getBuiltinModule?.('node:url'); id = /^\s*CITY\s*=\s*['"]?([a-z0-9-]+)/m.exec(fs.readFileSync(url.fileURLToPath(new URL('../.env', HERE)), 'utf8'))?.[1]; } catch { /* no .env */ }
-  id ||= 'boston';
+  id ||= 'prague';
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) throw new Error(`CITY must be lowercase letters, digits and hyphens, not "${id}"`);
   return id;
 }

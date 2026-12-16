@@ -8,4 +8,4 @@ body:
     validations: { required: true }
   - type: textarea
     id: where
-    attributes: { label: Where, description: "The city (boston.pja.fyi, or your own), the command you ran, the browser and the GPU shown in Settings." }
+    attributes: { label: Where, description: "The city (Living Prague, or your own), the command you ran, the browser and the GPU shown in Settings." }

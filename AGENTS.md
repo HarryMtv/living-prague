@@ -1,4 +1,4 @@
-# AGENTS.md — Session Guide for Living Prague / Living Boston
+# AGENTS.md — Session Guide for Living Prague
 
 Read this file at the start of every session before making changes.
 
@@ -10,7 +10,7 @@ Read this file at the start of every session before making changes.
 
 ## 2. Project & Environment
 
-- **Active city:** `CITY=prague` (configured in `.env` together with `GOLEMIO_API_KEY`). Keep engine code (`shared/`, `server/`, `web/`) compatible with `CITY=boston` as well.
+- **Active city:** `CITY=prague` (default when unset, also configured in `.env` together with `GOLEMIO_API_KEY`). Keep engine code (`shared/`, `server/`, `web/`) city-agnostic.
 - **Host OS:** Windows (`pwsh`) with WSL Ubuntu for Python bake scripts (venv at `/home/harry/.cache/living-world-venv`).
 - **Workspace layout:**
   - `shared/` — city config loader (`city.ts`), geo projection (`geo.ts`), data model (`model.ts`), units (`units.ts`).

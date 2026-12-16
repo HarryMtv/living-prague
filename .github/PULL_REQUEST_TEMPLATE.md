@@ -3,7 +3,7 @@
 ## What it does
 
 
-## Effect on Boston and on other cities
+## Effect on Prague and on other cities
 
 <!-- Ideally none unless a city switches it on. -->
 
