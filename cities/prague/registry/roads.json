@@ -1,0 +1,76 @@
+[
+  {
+    "id": "prague-parking",
+    "name": "Prague P+R and municipal off-street parking occupancy",
+    "provider": "Operator ICT (Golemio) & TSK Praha",
+    "category": "roads",
+    "docs": "https://api.golemio.cz/docs/public-openapi/",
+    "endpoint": "https://api.golemio.cz/v3/parking-measurements",
+    "dataType": "GeoJSON + JSON real-time occupancy",
+    "coverage": "Prague P+R lots and municipal parking garages",
+    "auth": "free API key (GOLEMIO_API_KEY)",
+    "pricing": "free",
+    "rateLimit": "polled every 2 minutes",
+    "updateFrequency": "1–2 minutes",
+    "observedLatency": "0.2-1 s HTTP",
+    "license": "CC BY 4.0 / Prague Open Data (Golemio & TSK)",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-15",
+      "result": "HTTP 200: 15+ live TSK Praha P+R and off-street parking lots with real-time free/occupied counts"
+    },
+    "limitations": "Requires free GOLEMIO_API_KEY in .env.",
+    "adapter": "prague-parking",
+    "activation": "set GOLEMIO_API_KEY in .env"
+  },
+  {
+    "id": "prague-bike-counters",
+    "name": "Prague live bicycle counters and street temperatures",
+    "provider": "Operator ICT (Golemio) & TSK Praha (Camea)",
+    "category": "roads",
+    "docs": "https://api.golemio.cz/docs/public-openapi/",
+    "endpoint": "https://api.golemio.cz/v2/bicyclecounters/detections",
+    "dataType": "GeoJSON + JSON time-series detections",
+    "coverage": "40 cycle paths across Prague",
+    "auth": "free API key (GOLEMIO_API_KEY)",
+    "pricing": "free",
+    "rateLimit": "polled every 5 minutes",
+    "updateFrequency": "5 minutes",
+    "observedLatency": "0.3-1.2 s HTTP",
+    "license": "CC BY 4.0 / Prague Open Data (Golemio & TSK)",
+    "class": "live",
+    "status": "needs-key",
+    "tested": {
+      "at": "2026-12-15",
+      "result": "HTTP 200: 40 Prague bicycle counters with 1 h and 24 h counts and temperatures"
+    },
+    "limitations": "Requires free GOLEMIO_API_KEY in .env.",
+    "adapter": "prague-bike-counters",
+    "activation": "set GOLEMIO_API_KEY in .env"
+  },
+  {
+    "id": "pid-works",
+    "name": "PID planned track works, street closures and detours",
+    "provider": "ROPID / Prague Integrated Transport (PID)",
+    "category": "roads",
+    "docs": "https://pid.cz/o-systemu/opendata/",
+    "endpoint": "https://pid.cz/feed/rss-vyluky",
+    "dataType": "RSS 2.0 XML",
+    "coverage": "Prague city transit corridors and streets",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "polled every 15 minutes",
+    "updateFrequency": "daily / as updated",
+    "observedLatency": "0.3-1 s HTTP",
+    "license": "CC BY 4.0 / ROPID Open Data",
+    "class": "scheduled",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-15",
+      "result": "HTTP 200: active and upcoming Prague tram, bus and street works"
+    },
+    "limitations": "Area-wide notices without stop coordinates; text is in Czech.",
+    "adapter": "pid-works"
+  }
+]

@@ -1,0 +1,57 @@
+# AGENTS.md — Session Guide for Living Prague / Living Boston
+
+Read this file at the start of every session before making changes.
+
+## 1. Required Context to Check First
+
+- [ARCHITECTURE.md](ARCHITECTURE.md) — core engine design (baked tiles, Three.js renderer, SSE server, adapters).
+- [docs/adr/README.md](docs/adr/README.md) — **Architectural Decision Records & gotchas** (read the relevant ADR before editing adapters, transit, 3D tiles/history, or UI!).
+- [docs/PRAGUE.md](docs/PRAGUE.md) — full catalog of implemented Prague features and data sources.
+
+## 2. Project & Environment
+
+- **Active city:** `CITY=prague` (configured in `.env` together with `GOLEMIO_API_KEY`). Keep engine code (`shared/`, `server/`, `web/`) compatible with `CITY=boston` as well.
+- **Host OS:** Windows (`pwsh`) with WSL Ubuntu for Python bake scripts (venv at `/home/harry/.cache/living-world-venv`).
+- **Workspace layout:**
+  - `shared/` — city config loader (`city.ts`), geo projection (`geo.ts`), data model (`model.ts`), units (`units.ts`).
+  - `server/` — plain Node HTTP + SSE server, SQLite history/cache (`core/db.ts`, `core/runtime.ts`), worldwide adapters (`adapters/`).
+  - `web/` — zero-framework TypeScript UI (`ui/app.ts`, `ui/i18n.ts`, `ui/clock.ts`, `style.css`), Three.js WebGL 2 engine (`engine/`), live client layers (`live/`).
+  - `cities/prague/` — `city.json`, Prague adapters (`adapters/`), registry (`registry/`), intelligence rules (`rules.ts`), Python/TS bake pipeline (`bake/`), `boot.svg`, tests (`tests/prague.test.ts`).
+  - `web/public/city/` — baked Prague binary tiles, `shapes.json.gz`, `past/maps.json`, `r/`, `o/`, `years/`.
+  - `data/living.db` — runtime SQLite database (48 h replay frames, 30 d events, slow-adapter cache `kv`).
+
+## 3. Essential Commands (PowerShell)
+
+```powershell
+# TypeScript check, Vitest suite, and production build
+$env:CITY='prague'; npm run typecheck
+$env:CITY='prague'; npm test
+$env:CITY='prague'; npm run build
+
+# Live-test one or more adapters (bypasses SQLite cache)
+$env:CITY='prague'; npm run probe -- '^pid-stations$' 25
+
+# Clear cached output of a slow adapter (intervalMs >= 5 min) in SQLite before restarting server
+node -e "const D = require('better-sqlite3'); const db = new D('data/living.db'); console.log(db.prepare('DELETE FROM kv WHERE k = ?').run('state:<adapter-id>').changes); db.close();"
+
+# Dev & production servers
+npm run dev                  # Vite (http://localhost:5173) + API server (http://localhost:8787)
+npm run build && npm start   # Production server on http://localhost:8787
+```
+
+## 4. Critical Invariants & Gotchas
+
+1. **Slow-adapter SQLite cache (see [ADR-001](docs/adr/001-sqlite-adapter-state-cache.md)):**
+   Any adapter with `intervalMs >= 5 min` caches its last output in `data/living.db` (`kv` key `state:<id>`). Restarting the server reloads that cache and delays the next live poll until `intervalMs` expires! Whenever you modify a slow adapter (e.g. `pid-stations`, `prague-venues`, `air-quality`, `weather-forecast`), delete `state:<id>` from `data/living.db` so the next restart fetches fresh data.
+2. **PID station IDs & Metro visibility (see [ADR-002](docs/adr/002-prague-transit-stations-and-snapping.md)):**
+   Always key `pid-stations` on `g.cis` (never `g.node`, which collides between Metro and rail interchanges). Keep Metro `pri = 3` and `far = 18` in `web/src/live/world.ts` so `nextbike` / parkings / counters never occlude Metro stations.
+3. **Vite dev proxy & `.json.gz` (see [ADR-003](docs/adr/003-prague-3d-geometry-records-and-history.md)):**
+   `/city/past`, `/city/tours`, and `/city/wiki` are served dynamically by the Node server (`:8787`), not from `web/public/city/`. Keep their proxy rules in `web/vite.config.ts`.
+4. **UI localization (`EN` / `CS`) (see [ADR-004](docs/adr/004-ui-localization-ambient-and-rendering-gotchas.md)):**
+   Every new user-facing string in `web/src/ui/` must be wired through `web/src/ui/i18n.ts` with a natural Czech translation. Avoid reusing homonym dictionary keys (`Clear`, `Stop`, `Underground`) for different meanings.
+5. **PowerShell quoting:**
+   Avoid complex escaped quotes inside `node -e "..."` in PowerShell; use parameterized SQL (`?`) or write temporary scripts to the scratch folder.
+6. **Verification before replying:**
+   Always run `npm run typecheck` and `npm test` (plus `npm run build` for UI/engine edits, or `npm run probe` for adapter edits) after the final code edit.
+7. **Keep ADRs current:**
+   Whenever you discover a new non-obvious architectural nuance, API quirk, or caching/rendering gotcha, document it in `docs/adr/` and add it to `docs/adr/README.md`.

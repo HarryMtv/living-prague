@@ -1,0 +1,140 @@
+[
+  {
+    "id": "ipr-3d-buildings",
+    "name": "Official 3D building model of Prague (Budovy 3D hl. m. Prahy)",
+    "provider": "IPR Praha (Prague Institute of Planning and Development)",
+    "category": "geodata",
+    "docs": "https://geoportalpraha.cz/cs/data/otevrena-data/seznam",
+    "endpoint": "https://tiles.arcgis.com/tiles/gq83QRPZyW6Vjlnn/arcgis/rest/services/budovy_ipr_4326/SceneServer/layers/0",
+    "dataType": "ArcGIS I3S 1.7 Draco 3D meshes (EPSG:4326)",
+    "coverage": "Municipal Prague (517 1 km tiles)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "build-time download only",
+    "updateFrequency": "periodic",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (data base © IPR Praha)",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-15",
+      "result": "Baked 223,730 official 3D buildings (8.79M triangles) across 517 tiles, matched with OSM landmark names"
+    },
+    "limitations": "Overture Maps and OpenStreetMap fill outer suburbs beyond municipal Prague."
+  },
+  {
+    "id": "ipr-historic-orthophotos",
+    "name": "Historical Aerial Orthophotos of Prague (1938–2025)",
+    "provider": "IPR Praha / VGHMÚř Dobruška",
+    "category": "geodata",
+    "docs": "https://dveprahy.cz/",
+    "endpoint": "https://gp-dc.iprpraha.cz/arcgis/rest/services/ort/ort_hist_1938/ImageServer/exportImage",
+    "dataType": "ArcGIS ImageServer JPEG tiles relayed via /city/past/ (17 eras, 1938–2025)",
+    "coverage": "Municipal Prague (Vltava flood valley for 2002 flood survey)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "server-relayed with 30-day cache headers",
+    "updateFrequency": "annual",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (IPR Praha) / archival VGHMÚř Dobruška imagery",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-16",
+      "result": "17 aerial orthophoto eras (1938, 1945 Allied survey, 1953, 1966, 1975, 1988, 1996, 2002 flood, 2003–2025) indexed in past/maps.json and live-relayed as JPEG tiles"
+    },
+    "limitations": "Cold ImageServer instances can take 2–5 s on the first tile request; subsequent tiles return in ~100–400 ms and cache for 30 days."
+  },
+  {
+    "id": "ipr-historic-plans",
+    "name": "Georeferenced Historic Plans of Prague (1791–1944)",
+    "provider": "IPR Praha (Geoportál Praha)",
+    "category": "geodata",
+    "docs": "https://dveprahy.cz/",
+    "endpoint": "https://gs-pub.praha.eu/imgs/rest/services/arch/plan_juttner_1816/ImageServer/exportImage",
+    "dataType": "ArcGIS ImageServer transparent PNG32 tiles relayed via /city/past/ (9 atlases, 1791–1944)",
+    "coverage": "Historic Prague core (1791–1891) expanding to Greater Prague (1909–1944)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "server-relayed with 30-day cache headers",
+    "updateFrequency": "archival",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (IPR Praha)",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-16",
+      "result": "9 historic plans (Herget 1791, Jüttner 1816, Mayr 1869, 1884, 1889, 1909, 1920, 1938, 1944) indexed in past/maps.json with exact S-JTSK→WGS84 bounds"
+    },
+    "limitations": "18th and 19th century plans cover the historic city core only; transparent PNG32 blends seamlessly at plan edges."
+  },
+  {
+    "id": "prague-building-records",
+    "name": "Prague Building Cards (OSM/RÚIAN Addresses, Czech Heritage & Wikipedia/Wikimedia)",
+    "provider": "OpenStreetMap / RÚIAN, Wikidata, Wikipedia & Wikimedia Commons",
+    "category": "geodata",
+    "docs": "https://www.wikidata.org/",
+    "endpoint": "https://query.wikidata.org/sparql",
+    "dataType": "Per-tile gzipped building records (r/*.json.gz) + on-demand Wikipedia/Commons relay (/city/wiki/)",
+    "coverage": "Greater Prague (265k+ buildings, 16k+ Wikipedia/Wikimedia links, 4.3k+ heritage/architecture entries)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "build-time index + server-relayed on-demand summaries (cached 24 h) and photos (cached 30 d)",
+    "updateFrequency": "baked + live article/image relay",
+    "observedLatency": null,
+    "license": "CC0 (Wikidata), ODbL 1.0 (OSM), CC BY-SA 4.0 (Wikipedia), per-file Commons licenses",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-16",
+      "result": "265k+ buildings matched with OSM/RÚIAN addresses, uses, floors, years built, architects, styles, NPÚ Památkový katalog links, and EN/CS Wikipedia articles + Commons photos"
+    },
+    "limitations": "English Wikipedia is preferred when available, with Czech Wikipedia as fallback for local landmarks."
+  },
+  {
+    "id": "ipr-flood-zones",
+    "name": "Vltava Flood Zones (Q20, Q100, Q2002) & Flood Protection Barriers (PPO)",
+    "provider": "IPR Praha (Geoportál Praha)",
+    "category": "geodata",
+    "docs": "https://geoportalpraha.cz/cs/data/otevrena-data/seznam",
+    "endpoint": "https://gp-dc.iprpraha.cz/arcgis/rest/services/app_limity_v2/zaplavova_uzemi/MapServer",
+    "dataType": "ArcGIS MapServer flood extent polygons & PPO barrier polylines baked as overlays (o/*.json.gz)",
+    "coverage": "Vltava & Berounka valleys across Prague",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "build-time download only",
+    "updateFrequency": "periodic",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (IPR Praha)",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-16",
+      "result": "Baked Q20 (310 lines), Q100 (166 lines), Q2002 (113 lines), PPO flood barriers (171 lines), plus 99 road tunnel runs (Blanka/Strahov/Mrázovka) and 660 Metro/rail tunnel runs"
+    },
+    "limitations": "Q100 and Q2002 reflect flood extents with Prague's post-2002 mobile/permanent PPO flood barriers."
+  },
+  {
+    "id": "ipr-building-ages",
+    "name": "Prague Heritage Building Age Survey (Stáří budov PPR) & City-in-a-Year Layer",
+    "provider": "IPR Praha (Geoportál Praha), OpenStreetMap & Wikidata",
+    "category": "geodata",
+    "docs": "https://geoportalpraha.cz/cs/data/otevrena-data/seznam",
+    "endpoint": "https://gp-dc.iprpraha.cz/arcgis/rest/services/app_ppr/ppr_stari_budov_body/MapServer/1",
+    "dataType": "ArcGIS MapServer researched historic building ages/styles/architects + RLE per-vertex uint16 year tiles (years/<b|m|l>/*.bin.gz)",
+    "coverage": "Historic Prague Conservation Reserve (PPR, 3,874 researched centre buildings) + 74k+ OSM/Wikidata dated buildings across Greater Prague",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "build-time download only",
+    "updateFrequency": "periodic",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (IPR Praha), ODbL 1.0 (OSM), CC0 (Wikidata)",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-16",
+      "result": "Baked per-vertex building ages across near/mid/far LOD tiles (years/meta.json, 1790–2026) powering the Time panel year slider"
+    },
+    "limitations": "Buildings without a recorded construction year remain visible at all years."
+  }
+]

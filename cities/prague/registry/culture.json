@@ -1,0 +1,51 @@
+[
+  {
+    "id": "prague-venues",
+    "name": "Prague major stadiums, theatres, concert halls and historic gardens",
+    "provider": "Curated Prague venues & Golemio / Praha.eu gardens",
+    "category": "culture",
+    "docs": "https://api.golemio.cz/docs/public-openapi/",
+    "endpoint": "https://api.golemio.cz/v2/gardens",
+    "dataType": "GeoJSON",
+    "coverage": "Prague",
+    "auth": "optional GOLEMIO_API_KEY (core venues work keyless)",
+    "pricing": "free",
+    "rateLimit": "polled every 12 hours",
+    "updateFrequency": "static / periodic",
+    "observedLatency": "0.3-1 s HTTP",
+    "license": "CC BY 4.0 (Golemio & Praha.eu)",
+    "class": "static",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-15",
+      "result": "HTTP 200: 12 major Prague venues plus historic Prague gardens"
+    },
+    "limitations": "Historic gardens require optional GOLEMIO_API_KEY; major stadiums and halls work keyless.",
+    "adapter": "prague-venues",
+    "activation": "optional GOLEMIO_API_KEY"
+  },
+  {
+    "id": "prague-sports",
+    "name": "Prague home football matches (Czech First League & UEFA)",
+    "provider": "ESPN public scoreboards",
+    "category": "culture",
+    "docs": "https://site.api.espn.com/apis/site/v2/sports/soccer/cze.1/scoreboard",
+    "endpoint": "https://site.api.espn.com/apis/site/v2/sports/soccer/cze.1/scoreboard",
+    "dataType": "JSON",
+    "coverage": "Prague clubs (Sparta, Slavia, Bohemians, Dukla) home matches",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "polled every 10 minutes",
+    "updateFrequency": "minutes during matchdays",
+    "observedLatency": "0.2-0.8 s HTTP",
+    "license": "Public scoreboard feed",
+    "class": "live",
+    "status": "integrated",
+    "tested": {
+      "at": "2026-12-15",
+      "result": "HTTP 200: tracks live and upcoming home matches linked to Prague stadiums"
+    },
+    "limitations": "Empty list between matchdays or during winter/summer league breaks.",
+    "adapter": "prague-sports"
+  }
+]

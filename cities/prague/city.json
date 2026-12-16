@@ -1,0 +1,76 @@
+{
+  "v": 1,
+  "id": "prague",
+  "name": "Prague",
+  "title": "Living Prague",
+  "by": { "name": "Alaventus team", "url": "https://alaventus.com/" },
+  "repo": "https://github.com/HarryMtv/living-prague",
+  "region": "Greater Prague",
+  "description": "A miniature Prague that runs on the real city's data.",
+  "tz": "Europe/Prague",
+  "units": "metric",
+  "seasons": "north",
+  "center": { "lat": 50.0755, "lon": 14.4378 },
+  "bounds": { "south": 49.9316, "west": 14.2138, "north": 50.2194, "east": 14.6618 },
+  "air": { "lat": 50.1, "lon": 14.26, "nm": 40 },
+  "airport": {
+    "icao": "LKPR",
+    "iata": "PRG",
+    "name": "Václav Havel Airport Prague",
+    "lat": 50.1009,
+    "lon": 14.2599,
+    "groundM": 380,
+    "geoidM": 44,
+    "runways": [
+      ["06", 50.10179901123047, 14.226300239562988, "24", 50.11600112915039, 14.27340030670166],
+      ["12", 50.108001708984375, 14.245400428771973, "30", 50.09049987792969, 14.281700134277344]
+    ]
+  },
+  "view": {
+    "open": { "x": -1850, "z": -1250, "dist": 3800, "az": 315, "tilt": 26 },
+    "openPhone": { "x": -1850, "z": -1250, "dist": 5000, "az": 315, "tilt": 28 }
+  },
+  "places": [
+    ["Old Town & Charles Bridge", { "x": -1850, "z": -1250, "dist": 3400, "az": 315, "tilt": 28 }],
+    ["Prague Castle", { "x": -2670, "z": -1713, "dist": 2400, "az": 330, "tilt": 30 }],
+    ["Old Town Square", { "x": -1181, "z": -1335, "dist": 1800, "az": 340, "tilt": 38 }],
+    ["Wenceslas Square", { "x": -737, "z": -645, "dist": 2000, "az": 325, "tilt": 36 }],
+    ["Vyšehrad", { "x": -1425, "z": 1235, "dist": 2400, "az": 350, "tilt": 30 }],
+    ["Vinohrady & Žižkov", { "x": 959, "z": -612, "dist": 2800, "az": 290, "tilt": 34 }],
+    ["Karlín", { "x": 838, "z": -1924, "dist": 2400, "az": 260, "tilt": 34 }],
+    ["Smíchov & Anděl", { "x": -2434, "z": 445, "dist": 2600, "az": 20, "tilt": 34 }],
+    ["Letná & Holešovice", { "x": -700, "z": -2750, "dist": 3600, "az": 200, "tilt": 32 }],
+    ["Václav Havel Airport", { "x": -12735, "z": -2825, "dist": 6000, "az": 300, "tilt": 34 }],
+    ["Whole city", { "x": -1000, "z": -600, "dist": 28000, "az": 0, "tilt": 48 }]
+  ],
+  "labels": {
+    "water": [
+      ["Vltava", -1811, -779, 25],
+      ["Vltava", -1632, -4449, 20],
+      ["Vltava", -1704, 2614, 20],
+      ["Berounka", -3565, 9399, 20],
+      ["Botič", 1732, 2002, 8]
+    ],
+    "squares": "^(Staroměstské|Václavské|Karlovo|Malostranské|Náměstí Míru|Náměstí Republiky|Jungmannovo|Senovážné|Tylovo|Jiřího z Poděbrad|Vítězné|Křižíkovo|Palackého)\\b"
+  },
+  "text": {
+    "bikeshare": "Nextbike",
+    "layers": { "bikes": "Nextbike stations" },
+    "picture": "Prague along the Vltava, Charles Bridge and Prague Castle as a 3D miniature",
+    "searchHint": "Try “Prague Castle”, “Charles Bridge”, “Vltava”, “LKPR” or “weather”.",
+    "buildingCore": "Form: Official 3D building model of Prague (© IPR Praha, CC BY 4.0)",
+    "buildingRest": "Outer suburbs: OpenStreetMap and Overture Maps footprints and heights.",
+    "form": "Prague building forms are from the official IPR Praha 3D city model; colors, windows and trees are stylized.",
+    "credits": [
+      "City 3D model: ", ["IPR Praha / Geoportál Praha", "https://geoportalpraha.cz/"], " (CC BY 4.0), © ",
+      ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"],
+      ", Overture Maps Foundation, AWS Terrain Tiles. Transit & air quality: ", ["PID / ROPID", "https://pid.cz/o-systemu/opendata/"],
+      " and ", ["Golemio / Operator ICT", "https://api.golemio.cz/"],
+      " (CC BY 4.0). Bikes: nextbike Praha. Aircraft: ", ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"],
+      " (ODbL). Weather & Vltava gauges: ", ["ČHMÚ", "https://opendata.chmi.cz/"], " (CC BY 4.0), AviationWeather.gov (LKPR), ",
+      ["Open-Meteo", "https://open-meteo.com/"], " (CC BY 4.0). Science: ",
+      ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, USGS. "
+    ],
+    "standing": "An independent experiment. Not affiliated with or endorsed by the City of Prague, PID or any data provider. Not for navigation, safety or travel decisions."
+  }
+}
