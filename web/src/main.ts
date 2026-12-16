@@ -18,12 +18,13 @@ import { Clock } from './ui/clock.ts';
 import { Labels, type Place } from './ui/labels.ts';
 import { toX, toZ } from '../../shared/geo.ts';
 import { h, hourIn } from './ui/dom.ts';
+import { t as tr } from './ui/i18n.ts';
 import { CITY } from '../../shared/city.ts';
 const SQUARES = CITY.labels?.squares ? new RegExp(CITY.labels.squares) : null;
 
 const boot = document.querySelector('.boot') as HTMLElement, ink = boot.querySelector('.ink') as SVGPathElement;
 const prog = (s: string, k: number) => { boot.querySelector('p')!.textContent = s; ink.style.strokeDashoffset = String(1 - Math.min(1, k)); };
-prog('Laying out the streets', 0.06);
+prog(tr('Laying out the streets'), 0.06);
 /** Shown when the city cannot run here: the film, and a way to try anyway. */
 function fallback(why: string, retry: boolean): never {
   const f = h('div', { class: 'fall' }, h('video', { src: '/media/preview.mp4', poster: '/media/poster.jpg', autoplay: true, muted: true, loop: true, playsInline: true }), h('div', {}, h('h1', {}, CITY.title), h('p', {}, why), retry ? h('button', { onclick: () => { try { sessionStorage.setItem('lb.force', '1'); sessionStorage.removeItem('lb.lost'); } catch { /* ignore */ } location.reload(); } }, 'Try it anyway') : null));
@@ -40,8 +41,8 @@ en.setQuality(sess('lost') ? 'mini' : pref('quality', 'auto')); en.post.dof = pr
 const OPENING = isPhone() ? CITY.view.openPhone ?? CITY.view.open : CITY.view.open, OPEN_FROM = { dist: OPENING.dist * 1.22, az: OPENING.az - 16, tilt: OPENING.tilt + 5 };
 // shareable camera in the URL hash
 const hash = /^#([-\d.]+),([-\d.]+),([\d.]+),([-\d.]+),([\d.]+)/.exec(location.hash); en.rig.snap(hash ? { x: +hash[1], z: +hash[2], dist: +hash[3], az: +hash[4], tilt: +hash[5] } : { ...OPENING, ...OPEN_FROM });
-try { await en.city.init((s) => prog(s === 'terrain' ? 'Raising the land' : s, 0.3)); } catch (e) { prog('The city files could not be loaded. Retrying shortly.', 0.06); setTimeout(() => location.reload(), 12000); throw e; }
-prog('Finding everyone', 0.5);
+try { await en.city.init((s) => prog(s === 'terrain' ? tr('Raising the land') : s, 0.3)); } catch (e) { prog(tr('The city files could not be loaded. Retrying shortly.'), 0.06); setTimeout(() => location.reload(), 12000); throw e; }
+prog(tr('Finding everyone'), 0.5);
 const live = new Live(), fleet = new Fleet(en), world = new World(en, live, fleet), weather = new Weather(en), labels = new Labels(en), clock = new Clock(live, fleet, world); world.time = () => clock.now();
 document.body.insertBefore(labels.el, document.getElementById('ui')); labels.on = pref('labels', true);
 // the two layers that are weather, not things: the clouds overhead and the radar drape
@@ -56,6 +57,19 @@ const past = new PastMaps(en.scene, (x, z) => en.city.height(x, z), () => ({ x: 
 const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z)); void overlays.load().then((any) => { if (any) overlays.sync(); });
 const app = new App(en, live, fleet, world, clock, { radar, drawHood, plain: (v) => (U.uPlain.value = v ? 1 : 0), overlays: () => overlays.sync(), past, future, tours }); app.learnYears(); app.hoods = en.city.meta.hoods; app.labelsOn = () => labels.on; app.setLabels = (v) => { labels.on = v; try { localStorage.setItem('lb.labels', JSON.stringify(v)); } catch { /* ignore */ } };
 fetch('/api/sources', { priority: 'low' }).then((r) => r.json()).then((l) => app.setNames(l)).catch(() => {});
+let baseLabels: Place[] = [];
+const syncLabels = () => {
+  if (!baseLabels.length) return;
+  const seen = new Set(baseLabels.filter((p) => p.cls === 'hood' || p.cls === 'sub').map((p) => p.n.toLowerCase()));
+  const st: Place[] = [];
+  for (const e of live.entities.values()) {
+    if (e.kind !== 'station' || !(e.props.modes as string[] | undefined)?.includes('subway')) continue;
+    if (seen.has(e.label.toLowerCase())) continue;
+    seen.add(e.label.toLowerCase());
+    st.push({ n: e.label, x: toX(e.lon), z: toZ(e.lat), rank: 36, cls: 'mark', lo: 0, hi: 4.5, pad: 18 });
+  }
+  labels.set([...baseLabels, ...st]);
+};
 fetch('/city/places.json?v=' + en.city.version, { priority: 'low' }).then((r) => r.json()).then((d) => {
   const L: Place[] = [], K: Record<string, string> = { museum: 'Museum', attraction: 'Attraction', theatre: 'Theater', library: 'Library', university: 'University', college: 'College', hospital: 'Hospital', stadium: 'Stadium', park: 'Park', station: 'Station', lighthouse: 'Lighthouse', peak: 'Hill', bay: 'Water', monument: 'Monument', memorial: 'Memorial', fort: 'Fort', aerodrome: 'Airport', terminal: 'Airport terminal', place_of_worship: 'Place of worship', hotel: 'Hotel', artwork: 'Public art', townhall: 'City or town hall', courthouse: 'Courthouse' };
   app.poi = d.poi.map((p: any): Poi => ({ n: p.n, k: K[p.k.split('=')[1]] ?? p.k.split('=')[1].replace(/_/g, ' ').replace(/^./, (c: string) => c.toUpperCase()), x: p.x, z: -p.y, w: p.w })); for (const p of d.places) app.poi.push({ n: p.n, k: p.k[0].toUpperCase() + p.k.slice(1), x: p.x, z: -p.y, w: p.k === 'city' || p.k === 'town' ? 2 : 1 }); app.streets = d.streets.map((s: any) => [s[0], s[1], -s[2]]);
@@ -63,8 +77,9 @@ fetch('/city/places.json?v=' + en.city.version, { priority: 'low' }).then((r) =>
   const names = new Set(en.city.meta.hoods.map((q) => q.n)); for (const p of d.places) { if (p.n === CITY.name) L.push({ n: CITY.name, x: p.x, z: -p.y, rank: 0, cls: 'city', lo: 13, hi: 400 }); else if (p.k === 'city' || p.k === 'town') L.push({ n: p.n, x: p.x, z: -p.y, rank: p.k === 'city' ? 4 : 8, cls: p.k === 'city' ? 'city' : 'town', lo: 3, hi: p.k === 'city' ? 90 : 46 }); else if (p.k === 'island' || p.k === 'islet') L.push({ n: p.n, x: p.x, z: -p.y, rank: 26, cls: 'isl', lo: 0.6, hi: 11 }); else if (!names.has(p.n) && (p.k !== 'square' || SQUARES?.test(p.n)) && ['suburb', 'neighbourhood', 'village', 'quarter', 'square'].includes(p.k)) L.push({ n: p.n, x: p.x, z: -p.y, rank: p.k === 'suburb' ? 24 : 34, cls: 'sub', lo: 0.6, hi: p.k === 'suburb' ? 9 : 4.2 }); }
   for (const [n, x, z, hi] of CITY.labels?.water ?? []) L.push({ n, x, z, rank: 12, cls: 'water', lo: 0.8, hi });
   const top = d.poi.filter((p: any) => p.w && /museum|attraction|stadium|university|library|monument|lighthouse|theatre|park|fort|ship|castle|terminal|zoo|aquarium|college/.test(p.k)).sort((a: any, b: any) => b.a - a.a); const seen = new Set<string>(); let i = 0; for (const p of top) { if (seen.has(p.n) || p.n.length > 34) continue; seen.add(p.n); L.push({ n: p.n, x: p.x, z: -p.y, rank: 40 + i++ * 0.01, cls: 'mark', lo: 0, hi: p.a > 60000 ? 4 : p.a > 6000 ? 2.2 : 1.1, pad: 14 }); if (i > 1400) break; }
-  for (const s of d.streets) if (s[0].length < 26) L.push({ n: s[0], x: s[1], z: -s[2], rank: 70, cls: 'st', lo: 0, hi: 0.75 }); labels.set(L);
+  for (const s of d.streets) if (s[0].length < 26) L.push({ n: s[0], x: s[1], z: -s[2], rank: 70, cls: 'st', lo: 0, hi: 0.75 }); baseLabels = L; syncLabels();
 }).catch(() => {});
+live.onStatic.push(syncLabels);
 live.onEntity.push((e) => { if (clock.isLive) fleet.set(e); }); live.onDrop.push((id) => { if (clock.isLive) fleet.drop(id); }); live.onEnv.push((k) => { if (k === 'radar') radar(); });
 fleet.show = (t) => { const l = layerOfEntity(t.e); return !l || l.on || t.e.id === fleet.selected; };
 live.start(); void fleet.load().catch(() => {});

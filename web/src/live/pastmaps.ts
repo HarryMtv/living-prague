@@ -1,5 +1,31 @@
 import * as THREE from 'three';
 import { toLat, toLon, toX, toZ } from '../../../shared/geo.ts';
+import { COMMON_FRAG, U as ENV_U } from '../engine/env.ts';
+
+const VERT = /* glsl */ `
+precision highp float;
+varying vec2 vUv; varying vec3 vW;
+void main() {
+  vUv = uv;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vW = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+
+const FRAG = COMMON_FRAG + /* glsl */ `
+uniform sampler2D uMap;
+uniform float uAlpha;
+varying vec2 vUv; varying vec3 vW;
+void main() {
+  REFLCLIP
+  if (uAlpha < 0.01) discard;
+  vec4 tex = texture2D(uMap, vUv);
+  if (tex.a < 0.02) discard;
+  vec3 alb = pow(max(tex.rgb, 0.0), vec3(2.2));
+  vec3 N = terrainN(vW.xz, 1.0);
+  vec3 c = lit(alb * 0.68, N, vW, 1.0) + alb * mix(vec3(0.04), vec3(0.22, 0.20, 0.18), uNight);
+  gl_FragColor = vec4(fog(c, vW, cameraPosition), tex.a * uAlpha);
+}`;
 
 /**
  * Maps and air photographs of earlier years, laid on the ground under today's buildings. A city lists them in
@@ -7,7 +33,7 @@ import { toLat, toLon, toX, toZ } from '../../../shared/geo.ts';
  * makers and reach the page through the server, /city/past/<id>/<z>/<x>/<y>.png (or .jpg). Only the tiles in view are held.
  */
 export interface PastMap { id: string; year: number; name: string; credit: string; /** west, south, east, north */ b: [number, number, number, number]; /** least and greatest zoom */ z: [number, number]; photo: boolean }
-const MAX = 40, SEG = 6;
+const MAX = 40, SEG = 10;
 
 export class PastMaps {
   maps: PastMap[] = []; current: PastMap | null = null;
@@ -48,7 +74,7 @@ export class PastMaps {
       }
       if ((range[2] - range[0] + 1) * (range[3] - range[1] + 1) <= MAX) for (let x = range[0]; x <= range[2]; x++) for (let y = range[1]; y <= range[3]; y++) want.add(`${m.id}/${z}/${x}/${y}`);
     }
-    for (const [k, o] of this.tiles) if (!want.has(k)) { this.group.remove(o); o.geometry.dispose(); const mat = o.material as THREE.MeshBasicMaterial; (mat.map?.image as ImageBitmap | undefined)?.close?.(); mat.map?.dispose(); mat.dispose(); this.tiles.delete(k); }
+    for (const [k, o] of this.tiles) if (!want.has(k)) { this.group.remove(o); o.geometry.dispose(); const mat = o.material as THREE.ShaderMaterial, map = mat.uniforms.uMap?.value as THREE.Texture | null; (map?.image as ImageBitmap | undefined)?.close?.(); map?.dispose(); mat.dispose(); this.tiles.delete(k); }
     for (const k of want) if (!this.tiles.has(k)) this.add(k);
   }
 
@@ -56,14 +82,18 @@ export class PastMaps {
     const [, zs, xs, ys] = key.split('/'), z = +zs, x = +xs, y = +ys, n = 2 ** z, P: number[] = [], U: number[] = [], I: number[] = [];
     for (let j = 0; j <= SEG; j++) for (let i = 0; i <= SEG; i++) {
       const lon = ((x + i / SEG) / n) * 360 - 180, lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + j / SEG)) / n))) * 180) / Math.PI, wx = toX(lon), wz = toZ(lat);
-      P.push(wx, this.height(wx, wz) + 0.6, wz); U.push(i / SEG, 1 - j / SEG);
+      P.push(wx, this.height(wx, wz) + 0.2, wz); U.push(i / SEG, 1 - j / SEG);
     }
     for (let j = 0; j < SEG; j++) for (let i = 0; i < SEG; i++) { const a = j * (SEG + 1) + i, b = a + 1, c = a + SEG + 1, d = c + 1; I.push(a, c, b, b, c, d); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
-    // drawn just over the ground and under everything standing on it
-    const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 }), mesh = new THREE.Mesh(g, mat); mesh.renderOrder = 1; mesh.frustumCulled = false;
+    // drawn just over the ground and under everything standing on it, lit and fogged like the rest of the city
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { ...ENV_U, uMap: { value: null as THREE.Texture | null }, uAlpha: { value: 0 } },
+      vertexShader: VERT, fragmentShader: FRAG,
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -2,
+    }), mesh = new THREE.Mesh(g, mat); mesh.renderOrder = 2; mesh.frustumCulled = false;
     this.tiles.set(key, mesh); this.group.add(mesh);
-    const url = `/city/past/${key}.${this.current?.photo ? 'jpg' : 'png'}`, use = (t: THREE.Texture) => { if (this.tiles.get(key) !== mesh) { t.dispose(); (t.image as ImageBitmap)?.close?.(); return; } t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; mat.map = t; mat.opacity = 0.95; mat.needsUpdate = true; }, none = () => { /* no tile here: the ground shows through */ };
+    const url = `/city/past/${key}.${this.current?.photo ? 'jpg' : 'png'}`, use = (t: THREE.Texture) => { if (this.tiles.get(key) !== mesh) { t.dispose(); (t.image as ImageBitmap)?.close?.(); return; } t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; mat.uniforms.uMap.value = t; mat.uniforms.uAlpha.value = 0.94; }, none = () => { /* no tile here: the ground shows through */ };
     if (this.bitmaps) this.bitmaps.load(url, (bmp) => { const t = new THREE.Texture(bmp as unknown as HTMLImageElement); t.flipY = false; use(t); }, undefined, none); else this.loader.load(url, use, undefined, none);
   }
 }

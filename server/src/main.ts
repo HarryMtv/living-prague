@@ -54,7 +54,7 @@ setTimeout(safe('intel', () => intel.tick()), 15000);
 
 // ---------------------------------------------------------------- protection
 const TRUST = process.env.TRUST_PROXY ?? '';
-const limiter = new RateLimiter(), heavy = new Gate(2, 12), relay = new Gate(4, 24), blocks = new BodyCache(24e6);
+const limiter = new RateLimiter(), heavy = new Gate(2, 12), relay = new Gate(6, 64), blocks = new BodyCache(24e6);
 setInterval(() => limiter.prune(), 60000);
 const streams = new Streams(store, +(process.env.MAX_CLIENTS ?? 400), +(process.env.MAX_STREAMS_PER_IP ?? 8));
 const tally = { req: 0, limited: 0, err: 0 };
@@ -90,7 +90,7 @@ function index(req: IncomingMessage, res: ServerResponse) {
   res.writeHead(200, { ...SECURITY, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'content-security-policy': CSP, 'content-length': String(indexHtml.length) }); res.end(req.method === 'HEAD' ? undefined : indexHtml);
 }
 function file(req: IncomingMessage, res: ServerResponse, u: URL) {
-  let rel = ''; try { rel = normalize(decodeURIComponent(u.pathname)).replace(/^([/\\])+/, ''); } catch { res.writeHead(400).end(); return; }
+  let rel = ''; try { rel = normalize(decodeURIComponent(u.pathname)).replace(/\\/g, '/').replace(/^\/+/, ''); } catch { res.writeHead(400).end(); return; }
   if (rel.includes('\0') || rel.split(/[/\\]/).includes('..')) { res.writeHead(400).end(); return; }
   const city = rel.startsWith('city/'), key = clientKey(req, TRUST); if (!allow(key, city || rel.startsWith('assets/') ? 'tiles' : 'page')) return tooMany(res);
   if (rel === '' || rel === 'index.html') return stat(join(DIST, 'index.html')) ? index(req, res) : void res.writeHead(503, { 'content-type': 'text/plain' }).end('not built yet: npm run build');
@@ -182,6 +182,11 @@ const body = (res: ServerResponse, b: Buffer, cache: string) => { res.writeHead(
  * Maps of earlier years stay where their makers serve them. The list a city bakes (past/maps.json) says which exist; this
  * relays one tile of one of them, and lets it be kept for a month so the makers are asked once and the CDN serves the rest.
  */
+const TILE_MAX = 20037508.342789244;
+function tileBbox(z: number, x: number, y: number): string {
+  const s = (2 * TILE_MAX) / 2 ** z, minx = -TILE_MAX + x * s, maxy = TILE_MAX - y * s;
+  return `${minx.toFixed(2)},${(maxy - s).toFixed(2)},${(minx + s).toFixed(2)},${maxy.toFixed(2)}`;
+}
 let pastMaps: Map<string, { url: string; z: [number, number] }> | undefined;
 async function past(res: ServerResponse, rel: string) {
   if (!pastMaps) { pastMaps = new Map(); try { for (const m of JSON.parse(readFileSync(join(tilesDir(), 'past/maps.json'), 'utf8')).maps) if (/^https:\/\//.test(m.url)) pastMaps.set(m.id, { url: m.url, z: m.z }); } catch { /* this city has none */ } }
@@ -190,7 +195,8 @@ async function past(res: ServerResponse, rel: string) {
   if (!m || !map || +m[2] < map.z[0] || +m[2] > map.z[1] || +m[3] >= 2 ** +m[2] || +m[4] >= 2 ** +m[2]) { res.writeHead(404, { 'cache-control': 'public, max-age=3600' }).end(); return; }
   try {
     const out = await relay.run(async () => {
-      const r = await fetch(map.url.replace('{z}', m[2]).replace('{x}', m[3]).replace('{y}', m[4]), { signal: AbortSignal.timeout(15000), headers: { 'user-agent': userAgent() }, redirect: 'error' });
+      const url = map.url.replace('{z}', m[2]).replace('{x}', m[3]).replace('{y}', m[4]).replace('{bbox}', () => tileBbox(+m[2], +m[3], +m[4]));
+      const r = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { 'user-agent': userAgent() }, redirect: 'error' });
       if (!r.ok) return null; const b = Buffer.from(await r.arrayBuffer());
       // some tile services label every answer as plain bytes, so the picture is known by how it starts
       const type = b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : ''; return type && b.length <= 3e6 ? { type, b } : null;
@@ -238,10 +244,11 @@ async function wiki(req: IncomingMessage, res: ServerResponse, rel: string) {
     }
     let k = wikiKept.get(m[1]);
     if (!k || Date.now() - k.t > 864e5) {
-      const v: any = { name: title ?? null, text: null, about: null, url: null, picture: !!file, by: null, licence: null, page: file ? 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(file.replace(/ /g, '_')) : null };
+      const lm = title ? /^([a-z]{2,3}):(.+)$/.exec(title) : null, lang = lm ? lm[1] : 'en', page = lm ? lm[2] : title;
+      const v: any = { name: page ?? null, text: null, about: null, url: null, picture: !!file, by: null, licence: null, page: file ? 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(file.replace(/ /g, '_')) : null };
       const plain = (h: unknown) => String(h ?? '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
       await relay.run(async () => {
-        if (title) { const r = await get('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(title.replace(/ /g, '_'))); if (r.ok) { const j: any = await r.json(); v.text = typeof j.extract === 'string' ? j.extract.slice(0, 1400) : null; v.about = typeof j.description === 'string' ? j.description.slice(0, 160) : null; v.url = j.content_urls?.desktop?.page ?? null; } }
+        if (page) { const r = await get(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/` + encodeURIComponent(page.replace(/ /g, '_'))); if (r.ok) { const j: any = await r.json(); if (typeof j.title === 'string') v.name = j.title; v.text = typeof j.extract === 'string' ? j.extract.slice(0, 1400) : null; v.about = typeof j.description === 'string' ? j.description.slice(0, 160) : null; v.url = j.content_urls?.desktop?.page ?? null; } }
         if (file) { const r = await get('https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=extmetadata&titles=' + encodeURIComponent('File:' + file)); if (r.ok) { const j: any = await r.json(), e = (Object.values(j.query?.pages ?? {})[0] as any)?.imageinfo?.[0]?.extmetadata; v.by = plain(e?.Artist?.value) || null; v.licence = plain(e?.LicenseShortName?.value) || null; } }
       });
       if (!v.text && !v.picture) { res.writeHead(404, { 'cache-control': 'public, max-age=3600' }).end(); return; }

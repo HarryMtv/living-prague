@@ -25,11 +25,12 @@ const city: Plugin = {
     return html.replaceAll('%CITY_TITLE%', esc(CITY.title)).replaceAll('%CITY_NAME%', esc(CITY.name)).replaceAll('%CITY_REGION%', esc(CITY.region)).replaceAll('%CITY_DESC%', esc(CITY.description)).replaceAll('%CITY_PICTURE%', esc(CITY.text?.picture ?? CITY.title)).replaceAll('%CITY_LD%', () => ld).replaceAll('%CITY_BY%', () => (by ? `<p>${by}</p>` : '')).replaceAll('%CITY_BOOT%', boot);
   },
   configureServer(s) {
-    // the baked tiles, kept gzipped on disk
+    // the baked tiles, kept gzipped on disk (past/, tours/ and wiki/ are relayed by the backend server)
     s.middlewares.use('/city', (req, res, next) => {
+      if (/^\/(past|tours|wiki)\//.test(req.url ?? '') && !/^\/(past\/maps|tours\/tours)\.json(\?|$)/.test(req.url ?? '')) return next();
       const p = join(tiles, (req.url ?? '').split('?')[0]);
       const z = p + '.gz';
-      if (existsSync(z)) { res.setHeader('content-encoding', 'gzip'); res.setHeader('content-type', 'application/octet-stream'); createReadStream(z).pipe(res); }
+      if (existsSync(z)) { res.setHeader('content-encoding', 'gzip'); res.setHeader('content-type', p.endsWith('.json') ? 'application/json' : 'application/octet-stream'); createReadStream(z).pipe(res); }
       else if (existsSync(p) && p.includes('.')) { res.setHeader('content-type', p.endsWith('.json') ? 'application/json' : 'application/octet-stream'); createReadStream(p).pipe(res); }
       else { res.statusCode = 404; res.end(); }
     });
@@ -47,6 +48,6 @@ export default defineConfig({
   root,
   publicDir: join(root, 'static'),
   build: { outDir: out, emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200 },
-  server: { port: 5173, host: true, proxy: { '/api': 'http://localhost:8787' } },
+  server: { port: 5173, host: true, proxy: { '/api': 'http://localhost:8787', '/city/past': 'http://localhost:8787', '/city/tours': 'http://localhost:8787', '/city/wiki': 'http://localhost:8787' } },
   plugins: [city],
 });
