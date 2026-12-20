@@ -1,4 +1,6 @@
 import type { CityEvent, Entity, Observation, SourceHealth, SourceRecord } from '../../../shared/model.ts';
+import type { Nav } from '../live/nav.ts';
+import type { NavBar } from './navbar.ts';
 import { MOVING } from '../../../shared/model.ts';
 import { toLat, toLon, toX, toZ } from '../../../shared/geo.ts';
 import type { Engine } from '../engine/engine.ts';
@@ -33,12 +35,12 @@ const get = (k: string, d: any) => { try { return JSON.parse(localStorage.getIte
 
 export class App {
   root = document.getElementById('ui')!; sel: Sel | null = null; private panel = h('aside', { class: 'panel', hidden: true, 'aria-label': tr('Details') }); private drawer = h('section', { class: 'drawer', hidden: true }); private open = ''; private feedEl = h('ol', { class: 'feed' }); private titleEl = h('h1', {}, cityTitle()); private feedTitleEl = h('span', {}, tr('City activity')); private langBtn!: HTMLButtonElement; private clockEl = h('span', { class: 'clock' }); private dateEl = h('span', { class: 'date' }); private wxEl = h('span', { class: 'wx' }); private status = h('button', { class: 'status', title: tr('Data sources'), onclick: () => this.toggle('sources') }); private bar = h('div', { class: 'tbar' }); private toast = h('div', { class: 'toast', role: 'status' }); poi: Poi[] = []; streets: [string, number, number][] = []; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[] = []; ambient = false; private feedOpen: boolean = get('feed', innerWidth > 760 && innerHeight > 520); private panelT = 0; private lastPanel = ''; notify: boolean = get('notify', false); hood: string | null = null;
-  constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours }) {
+  constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours; walk?: { nav: Nav; bar: NavBar } }) {
     this.opts = new DisplayOptions(en, this.panel);
     const btn = (id: string, icon: string, label: string, fn?: () => void) => h('button', { class: 'ib', id: 'b-' + id, title: tr(label), 'aria-label': tr(label), onclick: fn ?? (() => this.toggle(id)) }, svg(icon));
     this.langBtn = h('button', { class: 'ib', id: 'b-lang', style: 'font:600 11px var(--sans);letter-spacing:.04em', title: getLang() === 'cs' ? 'Switch to English' : 'Přepnout do češtiny', 'aria-label': tr('Language'), onclick: () => setLang(getLang() === 'cs' ? 'en' : 'cs') }, getLang() === 'cs' ? 'EN' : 'CS');
     this.root.append(h('header', { class: 'mast' }, this.titleEl, this.byline(), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
-      h('nav', { class: 'rail', 'aria-label': tr('Tools') }, btn('search', I.search, 'Search  /'), btn('layers', I.layers, 'Layers  L'), btn('places', I.places, 'Places & saved views  P'), btn('time', I.moon, 'Time of day & playback  T'), btn('ambient', I.film, 'Ambient mode  M', () => this.setAmbient(!this.ambient)), this.langBtn, btn('settings', I.cog, 'Settings'), btn('about', I.info, 'About  ?')),
+      h('nav', { class: 'rail', 'aria-label': tr('Tools') }, btn('search', I.search, 'Search  /'), btn('layers', I.layers, 'Layers  L'), btn('places', I.places, 'Places & saved views  P'), btn('time', I.moon, 'Time of day & playback  T'), btn('ambient', I.film, 'Ambient mode  M', () => this.setAmbient(!this.ambient)), hooks.walk?.nav.supported ? btn('locate', I.follow, 'Show where I am', () => void hooks.walk!.nav.show()) : null, this.langBtn, btn('settings', I.cog, 'Settings'), btn('about', I.info, 'About  ?')),
       h('section', { class: 'feedbox', 'aria-label': tr('City activity') }, h('button', { class: 'feedhead', 'aria-expanded': String(this.feedOpen), onclick: (e: Event) => { this.feedOpen = !this.feedOpen; put('feed', this.feedOpen); (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(this.feedOpen)); this.feedEl.hidden = !this.feedOpen; } }, this.feedTitleEl, h('i')), this.feedEl), this.drawer, this.panel, this.bar, this.status, this.toast);
     onLang(() => this.applyLang());
     let timeMode = '';
@@ -57,7 +59,7 @@ export class App {
     this.status.title = tr('Data sources');
     this.langBtn.textContent = getLang() === 'cs' ? 'EN' : 'CS';
     this.langBtn.title = getLang() === 'cs' ? 'Switch to English' : 'Přepnout do češtiny';
-    for (const [id, lbl] of [['search', 'Search  /'], ['layers', 'Layers  L'], ['places', 'Places & saved views  P'], ['time', 'Time of day & playback  T'], ['ambient', 'Ambient mode  M'], ['settings', 'Settings'], ['about', 'About  ?']] as const) {
+    for (const [id, lbl] of [['search', 'Search  /'], ['layers', 'Layers  L'], ['places', 'Places & saved views  P'], ['time', 'Time of day & playback  T'], ['ambient', 'Ambient mode  M'], ['locate', 'Show where I am'], ['settings', 'Settings'], ['about', 'About  ?']] as const) {
       const b = document.getElementById('b-' + id); if (b) { b.title = tr(lbl); b.setAttribute('aria-label', tr(lbl)); }
     }
     this.feedKey = ''; this.lastPanel = '';
@@ -84,6 +86,13 @@ export class App {
     this.sel = s; this.fleet.selected = s?.t === 'entity' ? s.id : null; this.world.selected = s && (s.t === 'entity' || s.t === 'event') ? s.id : null; this.world.invalidate(); this.lastPanel = ''; if (!s) { this.panel.hidden = true; if (this.en.rig.follow) this.en.rig.follow = null; return; } const p = this.where(s); if (fly && p) { const d = this.en.rig.goal.dist; this.en.rig.flyTo({ x: p[0], z: p[1], dist: Math.min(d, s.t === 'entity' && MOVING.has((this.live.entities.get(s.id)?.kind ?? 'other') as any) ? 1800 : 2600) }); if (s.t === 'entity' && this.fleet.tracks.has(s.id)) setTimeout(() => this.follow(), 60); } this.refreshPanel(true);
   }
   private where(s: Sel): [number, number] | null { if (s.t === 'entity') { const t = this.fleet.tracks.get(s.id); if (t) return [t.x, t.z]; const e = this.live.entities.get(s.id); return e ? [toX(e.lon), toZ(e.lat)] : null; } if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) return null; const v = e.props.venue ? this.world.venues.get(String(e.props.venue)) : null; return e.lat != null ? [toX(e.lon!), toZ(e.lat)] : v ? [toX(v.lon), toZ(v.lat)] : null; } if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); return o?.lat != null ? [toX(o.lon!), toZ(o.lat)] : null; } return [s.x, s.z]; }
+  /** A way to walk to what is selected, when it stays put. */
+  private walkTo(s: Sel): HTMLElement | null {
+    const bar = this.hooks.walk?.bar; if (!bar) return null; let name = '';
+    if (s.t === 'entity') { const e = this.live.entities.get(s.id); if (!e || MOVING.has(e.kind as any)) return null; name = e.label; }
+    else if (s.t === 'event') name = this.live.events.get(s.id)?.title ?? ''; else if (s.t === 'obs') return null; else name = s.name;
+    const p = this.where(s); return p ? h('div', { class: 'acts walkto' }, bar.button(p[0], p[1], name || tr('Destination ahead'))) : null;
+  }
   // ---- ride along: the camera sits low behind a vehicle and turns as it turns, until the visitor takes the camera back
   private riding: string | null = null; private rideTimer: ReturnType<typeof setInterval> | null = null; private rideOpened = false;
   ride() {
@@ -104,7 +113,7 @@ export class App {
   private row(k: string, v: any) { return v == null || v === '' ? null : h('div', { class: 'row' }, h('dt', {}, k), h('dd', {}, v)); }
   private refreshPanel(force: boolean) {
     const s = this.sel; if (!s) return; let body: (Node | null)[] = []; if (s.t === 'entity') { const e = this.live.entities.get(s.id) ?? this.fleet.tracks.get(s.id)?.e; if (!e) { this.panel.replaceChildren(this.xbtn(), h('p', { class: 'gone' }, tr('No longer reporting.'))); return; } body = this.entity(e); } else if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) { this.select(null); return; } body = this.event(e); } else if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); if (!o) { this.select(null); return; } body = this.obs(o); } else body = this.place(s);
-    const keep = this.panel.querySelector('.async'); const key = body.map((b) => b?.textContent ?? '').join('¦') + (this.en.rig.follow ? 1 : 0); if (!force && key === this.lastPanel) return; this.lastPanel = key; this.panel.hidden = false; const y = this.panel.scrollTop; this.panel.replaceChildren(this.xbtn(), ...(body.filter(Boolean) as Node[])); if (keep && !force) this.panel.append(keep); else if (s.t === 'entity' || s.t === 'event' || s.t === 'place' || s.t === 'building') this.extra(s); this.panel.scrollTop = force ? 0 : y;
+    const keep = this.panel.querySelector('.async'); const key = body.map((b) => b?.textContent ?? '').join('¦') + (this.en.rig.follow ? 1 : 0); if (!force && key === this.lastPanel) return; this.lastPanel = key; this.panel.hidden = false; const y = this.panel.scrollTop; this.panel.replaceChildren(this.xbtn(), ...(body.filter(Boolean) as Node[])); { const w = this.walkTo(s); if (w) this.panel.append(w); } if (keep && !force) this.panel.append(keep); else if (s.t === 'entity' || s.t === 'event' || s.t === 'place' || s.t === 'building') this.extra(s); this.panel.scrollTop = force ? 0 : y;
     if (s.t === 'building') this.opts.offer(s.id, () => this.sel === s);
   }
   private xbtn() { return h('button', { class: 'x', 'aria-label': tr('Close'), onclick: () => this.select(null) }, svg(I.x, 14)); }

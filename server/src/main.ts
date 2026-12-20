@@ -18,6 +18,7 @@ import { Runner } from './core/runtime.ts';
 import { Store } from './core/store.ts';
 import { userAgent } from './core/http.ts';
 import { Intelligence } from './intel/engine.ts';
+import { parseLatLon, routeProvider, RouteError } from './core/route.ts';
 
 loadEnv(); installLog(); startWatchdog();
 const gz = promisify(gzip);
@@ -79,7 +80,7 @@ const DIST = join(ROOT, 'dist'), PUB = join(tilesDir(), '..');
 /** Files never change under a running server, so their stats (and brotli of small text) are cached. */
 const stats = new Map<string, Stats | null>(); const brs = new Map<string, Buffer>(); const tiles = new BodyCache(+(process.env.TILE_CACHE_MB ?? 96) * 1e6);
 const stat = (p: string) => { let x = stats.get(p); if (x === undefined) { try { x = statSync(p); if (!x.isFile()) x = null; } catch { x = null; } if (stats.size > 20000) stats.clear(); stats.set(p, x); } return x; };
-const SECURITY = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'permissions-policy': 'camera=(), microphone=(), geolocation=()', 'x-frame-options': 'SAMEORIGIN' };
+const SECURITY = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'permissions-policy': 'camera=(), microphone=(), geolocation=(self)', 'x-frame-options': 'SAMEORIGIN' };
 // a form may post nowhere, unless the city has an email signup: then to that one address
 const CSP = "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'self'; base-uri 'none'; form-action " + (CITY.newsletter ? new URL(CITY.newsletter.action).origin : "'none'");
 /** Absolute URLs for link previews need the public address. */
@@ -127,7 +128,7 @@ let predictBudget = 3; setInterval(() => { predictBudget = Math.min(3, predictBu
 const num = (v: string | null, d: number) => { const n = Number(v); return v && Number.isFinite(n) ? n : d; };
 async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
   const q = u.searchParams;
-  const key = clientKey(req, TRUST), P = u.pathname, cls = P === '/api/stream' ? 'stream' : P.startsWith('/api/history/') || P === '/api/snapshot' ? 'history' : P === '/api/predictions' || P === '/api/img' ? 'lookup' : 'api';
+  const key = clientKey(req, TRUST), P = u.pathname, cls = P === '/api/stream' ? 'stream' : P.startsWith('/api/history/') || P === '/api/snapshot' ? 'history' : P === '/api/predictions' || P === '/api/img' || P === '/api/route' ? 'lookup' : 'api';
   if (P !== '/api/health' && !allow(key, cls)) return tooMany(res);
   switch (u.pathname) {
     case '/api/stream': if (streams.open(req, res, key) === 'full') tooMany(res, 30); return;
@@ -170,8 +171,26 @@ async function api(req: IncomingMessage, res: ServerResponse, u: URL) {
       return send(req, res, await cached('p:' + id, 25000, () => { predictBudget--; return p.run(r.ctx, id); }));
     }
     case '/api/img': return image(req, res, q);
+    case '/api/route': return walk(req, res, q);
   }
   send(req, res, { error: 'not found' }, 404);
+}
+
+/**
+ * A walking route between two points inside the city (shared/route.ts). Asked again when a walker strays, so answers are
+ * kept a few minutes by their ends rounded to about a metre, and at most a few go to the router at once.
+ */
+const router = routeProvider(), B = CITY.bounds, PAD = 0.02;
+const inCity = (p: { lat: number; lon: number }) => p.lat > B.south - PAD && p.lat < B.north + PAD && p.lon > B.west - PAD && p.lon < B.east + PAD;
+const routing = new Gate(3, 24);
+async function walk(req: IncomingMessage, res: ServerResponse, q: URLSearchParams) {
+  if (!router) return send(req, res, { error: 'routing is off' }, 503);
+  const from = parseLatLon(q.get('from')), to = parseLatLon(q.get('to')), mode = q.get('mode') ?? 'foot';
+  if (!from || !to || mode !== 'foot') return send(req, res, { error: 'from=lat,lon&to=lat,lon&mode=foot' }, 400);
+  if (!inCity(from) || !inCity(to)) return send(req, res, { error: 'outside the city' }, 422);
+  const k = `r:${mode}:${from.lat.toFixed(5)},${from.lon.toFixed(5)}:${to.lat.toFixed(5)},${to.lon.toFixed(5)}`;
+  try { return send(req, res, await cached(k, 300e3, () => routing.run(() => router.route(from, to, 'foot', AbortSignal.timeout(15000)))), 200, 'private, max-age=60'); }
+  catch (e) { if (e instanceof Busy) throw e; const st = e instanceof RouteError ? e.status : 502; if (st >= 500) console.warn('route:', (e as Error).message); return send(req, res, { error: st === 404 ? 'no route' : st === 429 ? 'busy' : 'router unavailable' }, st === 404 ? 404 : st === 429 ? 429 : 502); }
 }
 
 const cachedBody = (k: string, ttl: number, fn: () => Promise<Buffer>) => cached('body:' + k, ttl, fn);

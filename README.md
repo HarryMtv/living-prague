@@ -12,6 +12,7 @@ Made for Prague by **[Alaventus team](https://alaventus.com/)**. Built on [Livin
 - **Building cards & Wikipedia.** Click any Prague building for its OSM/RÚIAN address, year built, height, IPR heritage age survey, NPÚ Památkový katalog link, and on-demand Wikipedia summaries & Wikimedia Commons photos.
 - **The ground in the past & Prague through the centuries.** 26 historical plans (1791–1944) and aerial orthophotos (1938–2025) from IPR Praha draped over 3D terrain, plus a `1790–2026` year slider that grows Prague's buildings in their year of construction.
 - **Under the city.** Toggleable Vltava `Q20` / `Q100` / `2002` flood zones, PPO flood barriers, road tunnels (Blanka, Strahov, Mrázovka) and underground Metro/rail tunnels (`U` key X-ray view).
+- **Walk there.** Share your location, pick any place and get a walking route drawn through the 3D city, with turn-by-turn guidance and re-routing (routes by OSRM / OpenStreetMap).
 - **Bilingual UI (EN / CS) & ambient mode.** Instant Czech (*Živá Praha*) / English switcher, 48-hour playback history, and configurable auto-ambient mode after inactivity.
 
 Full feature catalog and data source registry: [docs/PRAGUE.md](docs/PRAGUE.md) · [cities/prague/DATA_SOURCES.md](cities/prague/DATA_SOURCES.md).
@@ -53,7 +54,7 @@ npm test
 
 - Street-level cars, lit building windows, and stylized trees/lamps are simulated (clearly labeled as *simulated*).
 - Aviation altitude above 250 m is vertically compressed for readability.
-- An independent experiment by Alaventus team — not affiliated with or endorsed by the City of Prague, PID/ROPID, IPR Praha, ČHMÚ, or any data provider. Not for navigation, safety, or travel decisions.
+- An independent experiment by Alaventus team — not affiliated with or endorsed by the City of Prague, PID/ROPID, IPR Praha, ČHMÚ, or any data provider. Walking routes are a convenience for exploring the city on foot, not for safety or travel decisions: look up, not at the screen.
 
 ## License
 

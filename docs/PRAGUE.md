@@ -28,6 +28,7 @@
     - **Flood Protection Barriers (`PPO`):** 171 line runs of Prague's permanent and mobile flood walls along the Vltava.
     - **Road & Rail Tunnels:** 99 road tunnel runs (Blanka Tunnel Complex — Brusnický, Dejvický, Bubenečský — plus Strahov, Mrázovka, Zlíchov, Letná, Těšnov, Lochkov, Cholupice) and 660 underground Metro A/B/C & railway tunnel runs from OpenStreetMap.
 - **Camera & Navigation:**
+  - **Walking routes:** “Show where I am” (browser geolocation, asked for only on that click) and “Walk here” on any place, building, station or event card. The route is drawn over the city and the walk is guided turn by turn (EN / CS), with re-routing when you stray and the camera walking with you. Routes come from an OSRM server via `/api/route` (FOSSGIS by default, `ROUTER_URL` for your own). See [ADR-005](adr/005-walking-routes-and-geolocation.md).
   - Metric units (`°C`, `km/h`, `m`, 24-hour clock) and `Europe/Prague` time zone.
   - Opening panorama over the Vltava, Charles Bridge, and Prague Castle, plus 11 saved camera views (Old Town, Prague Castle, Old Town Square, Wenceslas Square, Vyšehrad, Vinohrady & Žižkov, Karlín, Smíchov & Anděl, Letná & Holešovice, Václav Havel Airport, Whole city).
   - Water and square labels (`Vltava`, `Berounka`, `Botič`, and major Prague squares).
