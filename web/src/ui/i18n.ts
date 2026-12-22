@@ -272,6 +272,32 @@ const CS: Record<string, string> = {
   'published, not confirmed': 'zveřejněný jízdní řád, nepotvrzeno',
   'a record of something over': 'archivovaný záznam minulé události',
   'street cars, lit windows, some street lamps': 'auta v ulicích, rozsvícená okna, část lamp',
+  // Walking routes & location
+  'Show where I am': 'Ukázat, kde jsem',
+  'Walk here': 'Trasa sem pěšky',
+  'Finding you…': 'Zjišťuji vaši polohu…',
+  'Planning the walk…': 'Plánuji trasu…',
+  'Start walking': 'Vyrazit',
+  'End route': 'Ukončit trasu',
+  'Back to me': 'Zpět na mě',
+  'Try again': 'Zkusit znovu',
+  'From the map centre': 'Ze středu mapy',
+  'Preview only: your location is not used.': 'Jen náhled: vaše poloha se nepoužívá.',
+  'You have arrived': 'Jste v cíli',
+  'Destination ahead': 'Cíl je před vámi',
+  'Looking for a new way…': 'Hledám jinou cestu…',
+  'Location is blocked for this site. Allow it in the browser’s site settings, then try again.': 'Poloha je pro tento web zakázaná. Povolte ji v nastavení webu v prohlížeči a zkuste to znovu.',
+  'Your location could not be found. Check that location services are on.': 'Polohu se nepodařilo zjistit. Zkontrolujte, zda máte zapnuté určování polohy.',
+  'Finding your location took too long.': 'Zjištění polohy trvalo příliš dlouho.',
+  'Location needs a secure (https) connection.': 'Určení polohy vyžaduje zabezpečené připojení (https).',
+  'This browser cannot share its location.': 'Tento prohlížeč neumí sdílet polohu.',
+  'You seem to be outside the model of the city.': 'Zdá se, že jste mimo model města.',
+  'No walking route was found.': 'Pěší trasu se nepodařilo najít.',
+  'Routes are unavailable right now.': 'Plánování tras teď není k dispozici.',
+  'Too many requests. Wait a moment.': 'Příliš mnoho požadavků. Chvíli počkejte.',
+  'Not for navigation in traffic: look up, not at the screen.': 'Nejde o navigaci do provozu: dívejte se kolem sebe, ne do displeje.',
+  'Walking': 'Pěšky',
+  'to go': 'zbývá',
 };
 
 /** Translate a UI string into the active language (identity in English). */
@@ -341,3 +367,31 @@ export function welcomeLead(touch: boolean): string {
 export function agoPhrase(span: string): string {
   return current === 'cs' ? `před ${span}` : `${span} ago`;
 }
+
+/** Spoken form of a walking manoeuvre (OSRM type and modifier), without the street: the street is shown beside it. */
+export function navPhrase(kind: string, mod?: string, exit?: number, brg?: number): string {
+  const cs = current === 'cs';
+  if (kind === 'arrive') return cs ? 'Cíl je před vámi' : 'Destination ahead';
+  if (kind === 'depart') {
+    const d = brg == null ? '' : (cs ? ['sever', 'severovýchod', 'východ', 'jihovýchod', 'jih', 'jihozápad', 'západ', 'severozápad'] : ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'])[Math.round((((brg % 360) + 360) % 360) / 45) % 8];
+    return cs ? (d ? `Vyjděte na ${d}` : 'Vyjděte') : d ? `Head ${d}` : 'Start walking';
+  }
+  if (kind === 'roundabout' || kind === 'rotary' || kind === 'roundabout turn') return exit ? (cs ? `Na kruhovém objezdu ${exit}. výjezdem` : `At the roundabout, take exit ${exit}`) : cs ? 'Projděte kruhovým objezdem' : 'Go round the roundabout';
+  const M: Record<string, [string, string]> = {
+    left: ['Turn left', 'Odbočte vlevo'], right: ['Turn right', 'Odbočte vpravo'],
+    'slight left': ['Bear left', 'Držte se vlevo'], 'slight right': ['Bear right', 'Držte se vpravo'],
+    'sharp left': ['Turn sharp left', 'Odbočte ostře vlevo'], 'sharp right': ['Turn sharp right', 'Odbočte ostře vpravo'],
+    straight: ['Continue straight', 'Pokračujte rovně'], uturn: ['Turn around', 'Otočte se'],
+  };
+  const m = M[mod ?? 'straight'] ?? M.straight;
+  if ((kind === 'new name' || kind === 'continue') && (!mod || mod === 'straight')) return cs ? 'Pokračujte' : 'Continue';
+  return cs ? m[1] : m[0];
+}
+
+/** 40 m, 350 m, 1.2 km, in the language in use. */
+export function navDist(m: number): string {
+  if (m < 950) return `${Math.max(0, Math.round(m / (m < 100 ? 5 : 10)) * (m < 100 ? 5 : 10))} m`;
+  return `${(m / 1000).toLocaleString(uiLocale(), { maximumFractionDigits: m < 9950 ? 1 : 0 })} km`;
+}
+/** 1 min, 14 min, 1 h 05 min */
+export function navTime(s: number): string { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`; }
