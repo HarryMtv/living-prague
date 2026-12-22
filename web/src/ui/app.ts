@@ -91,7 +91,7 @@ export class App {
     const bar = this.hooks.walk?.bar; if (!bar) return null; let name = '';
     if (s.t === 'entity') { const e = this.live.entities.get(s.id); if (!e || MOVING.has(e.kind as any)) return null; name = e.label; }
     else if (s.t === 'event') name = this.live.events.get(s.id)?.title ?? ''; else if (s.t === 'obs') return null; else name = s.name;
-    const p = this.where(s); return p ? h('div', { class: 'acts walkto' }, bar.button(p[0], p[1], name || tr('Destination ahead'))) : null;
+    const p = this.where(s), b = p ? bar.button(p[0], p[1], name || tr('Destination ahead')) : null; return b ? h('div', { class: 'acts walkto' }, b) : null;
   }
   // ---- ride along: the camera sits low behind a vehicle and turns as it turns, until the visitor takes the camera back
   private riding: string | null = null; private rideTimer: ReturnType<typeof setInterval> | null = null; private rideOpened = false;
@@ -353,7 +353,7 @@ export class App {
     if (this.autoAmbient <= 0 || this.ambient) return;
     this.autoAmbientT = setTimeout(() => {
       this.autoAmbientT = null;
-      if (!this.ambient && !document.hidden && !this.playing) this.setAmbient(true, true);
+      if (!this.ambient && !document.hidden && !this.playing && this.hooks.walk?.nav.phase !== 'guiding') this.setAmbient(true, true);
       else if (!this.ambient) this.armAutoAmbient();
     }, this.autoAmbient * 60000);
   }

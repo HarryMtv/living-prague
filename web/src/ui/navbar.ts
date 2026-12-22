@@ -11,8 +11,13 @@ const TURN: Record<string, number> = { straight: 0, 'slight right': 40, right: 9
  * out, and while walking the next turn, how far to it, and how much is left. Everything it says goes through i18n.ts.
  */
 export class NavBar {
-  el = h('div', { id: 'navbar', role: 'region', 'aria-label': tr('Walking'), 'aria-live': 'polite' }); private last = '';
-  constructor(private nav: Nav) { nav.onChange.push(() => this.render()); onLang(() => { this.last = ''; this.render(); }); this.el.hidden = true; document.body.append(this.el); }
+  el = h('div', { id: 'navbar', role: 'region', 'aria-label': tr('Walking') }); private last = '';
+  private guideDom: { iconWrap: HTMLElement; iconKey: string; dist: HTMLElement; turn: HTMLElement; street: HTMLElement; left: Text; note: HTMLElement; acts: HTMLElement } | null = null;
+  constructor(private nav: Nav) {
+    nav.onChange.push(() => this.render());
+    onLang(() => { this.el.setAttribute('aria-label', tr('Walking')); this.last = ''; this.guideDom = null; this.render(); });
+    this.el.hidden = true; document.body.append(this.el);
+  }
 
   /** The "Walk here" button for a card, or null where walking makes no sense. */
   button(x: number, z: number, name: string): HTMLElement | null {
@@ -24,27 +29,49 @@ export class NavBar {
     const n = this.nav, g = n.g, r = n.route, cs = getLang() === 'cs';
     const key = [n.phase, n.msg, n.note, n.following, n.canPreview, n.fromCentre, n.dest?.name, r?.dist, g ? `${g.next}|${Math.round(g.toNext / 5)}|${Math.round(g.left / 10)}` : ''].join('¦');
     if (key === this.last) return; this.last = key; this.el.hidden = n.phase === 'idle'; document.body.classList.toggle('walking', n.phase === 'guiding');
-    const close = h('button', { class: 'x', 'aria-label': tr('End route'), title: tr('End route'), onclick: () => n.stop() }, svg('M6 6l12 12M18 6L6 18', 16));
+    const close = () => h('button', { class: 'x', 'aria-label': tr('End route'), title: tr('End route'), onclick: () => n.stop() }, svg('M6 6l12 12M18 6L6 18', 16));
     const btn = (label: string, fn: () => void, pri = false) => h('button', { class: pri ? 'pri' : '', onclick: fn }, tr(label));
+    if (n.phase === 'guiding') {
+      if (!this.guideDom) {
+        const iconWrap = h('i'), dist = h('p', { class: 'big' }), turn = h('p', { class: 'turn', 'aria-live': 'polite' }), street = h('p', { class: 'street' });
+        const left = document.createTextNode(''), note = h('em', { 'aria-live': 'polite' }), acts = h('div', { class: 'acts' }, btn('Back to me', () => n.recenter(), true));
+        this.el.replaceChildren(close(), h('div', { class: 'step' }, iconWrap, h('div', {}, dist, turn, street)), h('p', { class: 'left' }, left, note), acts);
+        this.guideDom = { iconWrap, iconKey: '', dist, turn, street, left, note, acts };
+      }
+      const d = this.guideDom, s = r!.steps[g!.next], kind = s?.kind ?? 'arrive', arrive = kind === 'arrive' || g!.next >= r!.steps.length - 1;
+      const iconKey = arrive ? 'pin' : s?.mod === 'uturn' ? 'uturn' : `arr:${s?.mod ?? ''}`;
+      if (iconKey !== d.iconKey) {
+        d.iconKey = iconKey;
+        const icon = arrive ? svg(PIN, 30) : s?.mod === 'uturn' ? svg(UTURN, 30) : svg(ARROW, 30);
+        if (!arrive && s?.mod && TURN[s.mod] != null) icon.style.transform = `rotate(${TURN[s.mod]}deg)`;
+        d.iconWrap.replaceChildren(icon);
+      }
+      d.dist.textContent = navDist(g!.toNext);
+      const phrase = navPhrase(arrive ? 'arrive' : kind, s?.mod, s?.exit, s?.brg);
+      if (d.turn.textContent !== phrase) d.turn.textContent = phrase;
+      const st = s?.name && !arrive ? s.name : arrive ? (n.dest?.name ?? '') : '';
+      d.street.textContent = st; d.street.hidden = !st;
+      d.left.nodeValue = `${navDist(g!.left)} ${tr('to go')} · ${navTime(g!.eta)}`;
+      const noteText = n.note ? ' · ' + tr(n.note) : '';
+      if (d.note.textContent !== noteText) d.note.textContent = noteText;
+      d.note.hidden = !n.note;
+      d.acts.hidden = n.following;
+      this.el.className = 'p-' + n.phase + (cs ? ' cs' : '');
+      return;
+    }
+    this.guideDom = null;
     const to = n.dest ? h('p', { class: 'to' }, svg(PIN, 13), n.dest.name) : null;
     let body: (Node | null)[] = [];
     switch (n.phase) {
-      case 'locating': body = [to, h('p', { class: 'big' }, tr('Finding you…'))]; break;
-      case 'planning': body = [to, h('p', { class: 'big' }, tr('Planning the walk…'))]; break;
-      case 'error': body = [to, h('p', { class: 'msg' }, tr(n.msg)), h('div', { class: 'acts' }, n.dest && !n.msg.includes('outside') ? btn('Try again', () => void n.to(n.dest!), true) : null, n.canPreview ? btn('From the map centre', () => void n.previewFromCentre()) : null)]; break;
+      case 'locating': body = [to, h('p', { class: 'big', 'aria-live': 'polite' }, tr('Finding you…'))]; break;
+      case 'planning': body = [to, h('p', { class: 'big', 'aria-live': 'polite' }, tr('Planning the walk…'))]; break;
+      case 'error': body = [to, h('p', { class: 'msg', 'aria-live': 'polite' }, tr(n.msg)), h('div', { class: 'acts' }, n.dest && !n.msg.includes('outside') ? btn('Try again', () => void n.to(n.dest!), true) : null, n.canPreview ? btn('From the map centre', () => void n.previewFromCentre()) : null)]; break;
       case 'preview': body = [to, h('p', { class: 'big' }, `${navDist(r!.dist)} · ${navTime(r!.dur)}`, h('em', {}, tr('Walking'))),
         n.fromCentre ? h('p', { class: 'quiet' }, tr('Preview only: your location is not used.')) : h('p', { class: 'quiet' }, tr('Not for navigation in traffic: look up, not at the screen.')),
         h('div', { class: 'acts' }, n.fromCentre ? null : btn('Start walking', () => n.start(), true)), h('p', { class: 'by' }, r!.by)]; break;
-      case 'guiding': {
-        const s = r!.steps[g!.next], kind = s?.kind ?? 'arrive', arrive = kind === 'arrive' || g!.next >= r!.steps.length - 1;
-        const icon = arrive ? svg(PIN, 30) : s?.mod === 'uturn' ? svg(UTURN, 30) : svg(ARROW, 30); if (!arrive && s?.mod && TURN[s.mod] != null) icon.style.transform = `rotate(${TURN[s.mod]}deg)`;
-        body = [h('div', { class: 'step' }, h('i', {}, icon), h('div', {}, h('p', { class: 'big' }, navDist(g!.toNext)), h('p', { class: 'turn' }, navPhrase(arrive ? 'arrive' : kind, s?.mod, s?.exit, s?.brg)), s?.name && !arrive ? h('p', { class: 'street' }, s.name) : arrive ? h('p', { class: 'street' }, n.dest?.name ?? '') : null)),
-          h('p', { class: 'left' }, `${navDist(g!.left)} ${tr('to go')} · ${navTime(g!.eta)}`, n.note ? h('em', {}, ' · ' + tr(n.note)) : null),
-          n.following ? null : h('div', { class: 'acts' }, btn('Back to me', () => n.recenter(), true))]; break;
-      }
-      case 'arrived': body = [h('p', { class: 'big' }, tr('You have arrived')), to]; break;
+      case 'arrived': body = [h('p', { class: 'big', 'aria-live': 'polite' }, tr('You have arrived')), to]; break;
     }
-    this.el.replaceChildren(close, ...(body.filter(Boolean) as Node[]));
+    this.el.replaceChildren(close(), ...(body.filter(Boolean) as Node[]));
     this.el.className = 'p-' + n.phase + (cs ? ' cs' : '');
   }
 }

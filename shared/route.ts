@@ -95,6 +95,7 @@ export function pointAt(t: Track, along: number): [number, number] {
 
 /** Compass bearing of the route `along` metres in, looking `ahead` further on so a kink in the line does not swing it. */
 export function bearingAt(t: Track, along: number, ahead = 25): number {
+  if (t.x.length < 2) return 0;
   const [ax, az] = pointAt(t, along), [bx, bz] = pointAt(t, Math.min(t.len, along + ahead));
   if (Math.hypot(bx - ax, bz - az) < 0.5) { const i = segAt(t, along); return compass(t.x[i + 1] - t.x[i], t.z[i + 1] - t.z[i]); }
   return compass(bx - ax, bz - az);

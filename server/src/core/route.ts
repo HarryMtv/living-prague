@@ -37,11 +37,11 @@ export function osrm(url = DEFAULT_URL, profile = 'foot', fetcher: typeof fetch 
 
 /** OSRM's route object → ours. Exported for the tests. */
 export function fromOsrm(rt: any, mode: RouteMode, by: string): Route {
-  const line: number[] = []; for (const c of rt.geometry?.coordinates ?? []) if (Number.isFinite(c[0]) && Number.isFinite(c[1])) line.push(+c[0].toFixed(6), +c[1].toFixed(6));
+  const line: number[] = []; for (const c of rt.geometry?.coordinates ?? []) if (Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1])) line.push(+c[0].toFixed(6), +c[1].toFixed(6));
   const steps: RouteStep[] = [];
   for (const leg of rt.legs ?? []) for (const s of leg.steps ?? []) {
-    const m = s.maneuver ?? {}, loc = m.location ?? [];
-    if (!Number.isFinite(loc[0]) || !Number.isFinite(loc[1])) continue;
+    const m = s.maneuver ?? {}, loc = m.location;
+    if (!Array.isArray(loc) || !Number.isFinite(loc[0]) || !Number.isFinite(loc[1])) continue;
     steps.push({
       kind: String(m.type ?? 'continue'), ...(m.modifier ? { mod: String(m.modifier) } : {}), name: String(s.name ?? '').slice(0, 80),
       dist: Math.round(s.distance ?? 0), dur: Math.round(s.duration ?? 0), lon: +loc[0].toFixed(6), lat: +loc[1].toFixed(6),

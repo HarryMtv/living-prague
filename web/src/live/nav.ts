@@ -3,7 +3,7 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'; import { Li
 import type { Engine } from '../engine/engine.ts';
 import { toLat, toLon, toX, toZ } from '../../../shared/geo.ts';
 import { BOUNDS } from '../../../shared/model.ts';
-import { bearingAt, guide, offRoute, snap, stepsAlong, track, type Guidance, type Route, type Track } from '../../../shared/route.ts';
+import { bearingAt, guide, offRoute, pointAt, snap, stepsAlong, track, type Guidance, type Route, type Track } from '../../../shared/route.ts';
 
 /**
  * Walking from where the visitor is to a place they picked: their position from the browser (only once they ask), a route
@@ -25,7 +25,7 @@ export class Nav {
   /** the route starts at the map centre, not at the visitor: nothing to follow */
   fromCentre = false; following = false;
   onChange: (() => void)[] = [];
-  private trk: Track | null = null; private at: number[] = []; private watch: number | null = null; private strays = 0; private planned = 0; private planning: AbortController | null = null;
+  private trk: Track | null = null; private at: number[] = []; private watch: number | null = null; private locDone: ((f: Fix | null) => void) | null = null; private strays = 0; private planned = 0; private planning: AbortController | null = null;
   private group = new THREE.Group(); private lines = new THREE.Group(); private me = new THREE.Group(); private ring: THREE.Mesh; private cone: THREE.Mesh; private pin = new THREE.Group();
   private shown = new THREE.Vector3(); private drawnAt = -1e9; /** seconds of the fly-in still to go before the camera walks along */ private flyIn = 0; private hooked = false; private buzzed = -1; private lock: any = null; private sim: ReturnType<typeof setInterval> | null = null;
   private followFn = () => (this.fix ? this.shown : null);
@@ -44,7 +44,7 @@ export class Nav {
     addEventListener('visibilitychange', () => { if (!document.hidden && this.phase === 'guiding') void this.wake(true); });
   }
 
-  private set(p: NavPhase, msg = '') { this.phase = p; this.msg = msg; if (p !== 'error') this.canPreview = false; for (const f of this.onChange) f(); }
+  private set(p: NavPhase, msg = '') { if (p === 'error') this.release(); this.phase = p; this.msg = msg; if (p !== 'error') this.canPreview = false; for (const f of this.onChange) f(); }
   private changed() { for (const f of this.onChange) f(); }
   private h = (x: number, z: number) => (this.en.city.heightData ? this.en.city.height(x, z) : 0);
 
@@ -57,18 +57,26 @@ export class Nav {
     if (!this.supported) { this.set('error', 'This browser cannot share its location.'); return Promise.resolve(null); }
     if (!isSecureContext) { this.set('error', 'Location needs a secure (https) connection.'); return Promise.resolve(null); }
     if (this.fix && this.watch != null && Date.now() - this.fix.t < 30000) return Promise.resolve(this.fix);
+    this.cancelLocate();
     if (this.phase === 'idle' || this.phase === 'error') this.set('locating');
     return new Promise((done) => {
-      let first = true; const fail = (e: GeolocationPositionError) => {
-        if (!first && e.code !== e.PERMISSION_DENIED) return;      // a later hiccup: keep the last fix and wait for the next
-        this.unwatch(); first = false;
-        this.set('error', e.code === e.PERMISSION_DENIED ? 'Location is blocked for this site. Allow it in the browser’s site settings, then try again.' : e.code === e.TIMEOUT ? 'Finding your location took too long.' : 'Your location could not be found. Check that location services are on.');
-        this.canPreview = !!this.dest; this.changed(); done(null);
+      const finish = (f: Fix | null) => { if (this.locDone === finish) { this.locDone = null; done(f); } };
+      this.locDone = finish;
+      const fail = (e: GeolocationPositionError) => {
+        const pending = this.locDone === finish;
+        if (!pending && e.code !== e.PERMISSION_DENIED) return;      // a later hiccup: keep the last fix and wait for the next
+        this.unwatch();
+        if (pending || this.phase !== 'idle') {
+          this.set('error', e.code === e.PERMISSION_DENIED ? 'Location is blocked for this site. Allow it in the browser’s site settings, then try again.' : e.code === e.TIMEOUT ? 'Finding your location took too long.' : 'Your location could not be found. Check that location services are on.');
+          this.canPreview = !!this.dest; this.changed();
+        }
+        finish(null);
       };
       this.unwatch();
-      this.watch = navigator.geolocation.watchPosition((p) => { this.onFix(p.coords, p.timestamp); if (first) { first = false; done(this.fix); } }, fail, { enableHighAccuracy: true, maximumAge: 2000, timeout: 25000 });
+      this.watch = navigator.geolocation.watchPosition((p) => { this.onFix(p.coords, p.timestamp); finish(this.fix); }, fail, { enableHighAccuracy: true, maximumAge: 2000, timeout: 25000 });
     });
   }
+  private cancelLocate() { const d = this.locDone; this.locDone = null; d?.(null); }
   private unwatch() { if (this.watch != null) navigator.geolocation.clearWatch(this.watch); this.watch = null; }
   inCity(f: { x: number; z: number }) { const lat = toLat(f.z), lon = toLon(f.x); return lat > BOUNDS.south && lat < BOUNDS.north && lon > BOUNDS.west && lon < BOUNDS.east; }
 
@@ -111,11 +119,22 @@ export class Nav {
       const r = await fetch(`/api/route?from=${q(from.x, from.z)}&to=${q(d.x, d.z)}&mode=foot`, { signal: ac.signal });
       const j = await r.json().catch(() => ({}));
       if (ac !== this.planning || this.dest !== d) return;
-      if (!r.ok || !Array.isArray(j.line)) { this.note = ''; this.set('error', r.status === 404 ? 'No walking route was found.' : r.status === 429 ? 'Too many requests. Wait a moment.' : r.status === 422 ? 'You seem to be outside the model of the city.' : 'Routes are unavailable right now.'); return; }
+      if (!r.ok || !Array.isArray(j.line)) {
+        this.note = '';
+        if (this.phase === 'guiding') { this.changed(); return; }
+        this.set('error', r.status === 404 ? 'No walking route was found.' : r.status === 429 ? 'Too many requests. Wait a moment.' : r.status === 422 ? 'You seem to be outside the model of the city.' : 'Routes are unavailable right now.');
+        return;
+      }
       this.use(j as Route);
       if (this.phase === 'guiding') { this.note = ''; this.progress(); return; }
       this.set('preview'); if (frame) this.frameRoute();
-    } catch (e) { if (ac === this.planning && (e as Error).name !== 'AbortError') { this.note = ''; this.set('error', 'Routes are unavailable right now.'); } }
+    } catch (e) {
+      if (ac === this.planning && (e as Error).name !== 'AbortError') {
+        this.note = '';
+        if (this.phase === 'guiding') { this.changed(); return; }
+        this.set('error', 'Routes are unavailable right now.');
+      }
+    }
   }
 
   private use(r: Route) {
@@ -166,7 +185,9 @@ export class Nav {
 
   /** Done with routes: the line, the guidance and the camera go back; the position mark stays while it is being watched. */
   stop() {
-    this.stopSim(); this.planning?.abort(); this.planning = null; this.release(); this.route = null; this.trk = null; this.g = null; this.dest = null; this.note = ''; this.fromCentre = false;
+    const wasLocating = this.phase === 'locating';
+    this.stopSim(); this.cancelLocate(); if (wasLocating && !this.fix) this.unwatch();
+    this.planning?.abort(); this.planning = null; this.release(); this.route = null; this.trk = null; this.g = null; this.dest = null; this.note = ''; this.fromCentre = false;
     this.drawLine(); this.placePin(); this.set('idle');
   }
   /** Stop watching the position as well. */
@@ -181,7 +202,7 @@ export class Nav {
   /** For trying a route at a desk: walk the planned line at walking pace (window.lb.nav.simulate()). */
   simulate(speed = SPEED_MPS * 4) {
     const t = this.trk; if (!t) return; this.stopSim(); this.fromCentre = false; let d = 0, k = 0;
-    const step = () => { d = Math.min(t.len, d + speed); const i = Math.min(t.x.length - 2, Math.max(0, t.cum.findIndex((c) => c > d) - 1)), f = (d - t.cum[i]) / Math.max(1e-6, t.cum[i + 1] - t.cum[i]); const x = t.x[i] + (t.x[i + 1] - t.x[i]) * f + Math.sin(k++ * 0.7) * 3, z = t.z[i] + (t.z[i + 1] - t.z[i]) * f; this.onFix({ latitude: toLat(z), longitude: toLon(x), accuracy: 8, heading: bearingAt(t, d), speed }, Date.now()); if (d >= t.len) this.stopSim(); };
+    const step = () => { d = Math.min(t.len, d + speed); const [px, pz] = pointAt(t, d), x = px + (d < t.len ? Math.sin(k++ * 0.7) * 3 : 0), z = pz; this.onFix({ latitude: toLat(z), longitude: toLon(x), accuracy: 8, heading: bearingAt(t, d), speed }, Date.now()); if (d >= t.len) this.stopSim(); };
     this.unwatch(); step(); this.start(); this.sim = setInterval(step, 1000);
   }
   private stopSim() { if (this.sim) clearInterval(this.sim); this.sim = null; }

@@ -116,13 +116,15 @@ function file(req: IncomingMessage, res: ServerResponse, u: URL) {
 function pipe(s: ReturnType<typeof createReadStream>, res: ServerResponse) { s.on('error', () => res.destroy()); res.on('close', () => s.destroy()); s.pipe(res); }
 
 /** Small response cache shared by every client so on-demand lookups never multiply upstream traffic. */
-const memo = new Map<string, { at: number; v: Promise<unknown> }>();
-function cached<T>(key: string, ttl: number, fn: () => Promise<T>): Promise<T> {
-  const m = memo.get(key); if (m && Date.now() - m.at < ttl) return m.v as Promise<T>;
-  const v = fn(); memo.delete(key); memo.set(key, { at: Date.now(), v }); v.catch(() => memo.delete(key));
-  while (memo.size > 160) memo.delete(memo.keys().next().value!);
+type Memo = Map<string, { at: number; v: Promise<unknown> }>;
+const memo: Memo = new Map(), routeMemo: Memo = new Map();
+function cachedIn<T>(bag: Memo, max: number, key: string, ttl: number, fn: () => Promise<T>): Promise<T> {
+  const m = bag.get(key); if (m && Date.now() - m.at < ttl) return m.v as Promise<T>;
+  const v = fn(); bag.delete(key); bag.set(key, { at: Date.now(), v }); v.catch(() => bag.delete(key));
+  while (bag.size > max) bag.delete(bag.keys().next().value!);
   return v;
 }
+const cached = <T>(key: string, ttl: number, fn: () => Promise<T>) => cachedIn(memo, 160, key, ttl, fn);
 let predictBudget = 3; setInterval(() => { predictBudget = Math.min(3, predictBudget + 1); }, 20000);
 
 const num = (v: string | null, d: number) => { const n = Number(v); return v && Number.isFinite(n) ? n : d; };
@@ -189,7 +191,7 @@ async function walk(req: IncomingMessage, res: ServerResponse, q: URLSearchParam
   if (!from || !to || mode !== 'foot') return send(req, res, { error: 'from=lat,lon&to=lat,lon&mode=foot' }, 400);
   if (!inCity(from) || !inCity(to)) return send(req, res, { error: 'outside the city' }, 422);
   const k = `r:${mode}:${from.lat.toFixed(5)},${from.lon.toFixed(5)}:${to.lat.toFixed(5)},${to.lon.toFixed(5)}`;
-  try { return send(req, res, await cached(k, 300e3, () => routing.run(() => router.route(from, to, 'foot', AbortSignal.timeout(15000)))), 200, 'private, max-age=60'); }
+  try { return send(req, res, await cachedIn(routeMemo, 160, k, 300e3, () => routing.run(() => router.route(from, to, 'foot', AbortSignal.timeout(15000)))), 200, 'private, max-age=60'); }
   catch (e) { if (e instanceof Busy) throw e; const st = e instanceof RouteError ? e.status : 502; if (st >= 500) console.warn('route:', (e as Error).message); return send(req, res, { error: st === 404 ? 'no route' : st === 429 ? 'busy' : 'router unavailable' }, st === 404 ? 404 : st === 429 ? 429 : 502); }
 }
 

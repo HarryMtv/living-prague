@@ -21,13 +21,20 @@ describe('track and snap', () => {
   });
   it('gives points and compass bearings along the way', () => {
     expect(pointAt(L, 150)).toEqual([100, -50]);
+    expect(pointAt(L, L.len)).toEqual([100, -100]);
     expect(bearingAt(L, 20)).toBeCloseTo(90); expect(bearingAt(L, 150)).toBeCloseTo(0); expect(bearingAt(U, 150)).toBeCloseTo(270);
+    // a degenerate track (e.g. identical start and end points) must not yield NaN
+    expect(bearingAt(track([5, 5, 5, 5]), 0)).toBe(0);
   });
 });
 
 describe('guidance', () => {
   const at = stepsAlong(L, [[0, 0], [100, 0], [100, -100]]);
-  it('places each manoeuvre along the route', () => { expect(at).toEqual([0, 100, 200]); });
+  it('places each manoeuvre along the route', () => {
+    expect(at).toEqual([0, 100, 200]);
+    const long = track([0, 0, 800, 0, 800, -100]);
+    expect(stepsAlong(long, [[0, 0], [800, 0], [800, -100]])).toEqual([0, 800, 900]);
+  });
   it('counts down to the next turn, then to the end', () => {
     const r = { dist: 200, dur: 150 };
     let g = guide(r, L.len, at, 30); expect(g.next).toBe(1); expect(g.toNext).toBe(70); expect(g.left).toBe(170); expect(g.eta).toBeCloseTo(127.5); expect(g.arrived).toBe(false);
@@ -52,6 +59,8 @@ describe('router', () => {
     expect(r).toMatchObject({ mode: 'foot', dist: 412, dur: 297, by: 'test' }); expect(r.line).toHaveLength(6);
     expect(r.steps.map((s) => [s.kind, s.mod, s.name])).toEqual([['depart', undefined, 'Národní'], ['turn', 'left', 'Spálená'], ['arrive', undefined, '']]);
     expect(r.steps[1].brg).toBe(2);
+    const dirty = fromOsrm({ ...OSRM.routes[0], geometry: { coordinates: [null, 'bad', [14.42, 50.08], [14.421, 50.08]] } }, 'foot', 'test');
+    expect(dirty.line).toEqual([14.42, 50.08, 14.421, 50.08]);
   });
   it('asks the configured server and reports no route as such', async () => {
     let asked = ''; const ok = osrm('https://osrm.example/', 'walking', (async (u: string) => { asked = u; return new Response(JSON.stringify(OSRM)); }) as any);
