@@ -1,7 +1,7 @@
 // Coolify entrypoint: optionally downloads baked city tiles into the mounted volume on first start,
 // then runs the main Living Prague server and forwards SIGINT/SIGTERM cleanly.
 import { createHash } from 'node:crypto';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -55,6 +55,7 @@ async function ensureTiles() {
   }
 
   mkdirSync(TILES, { recursive: true });
+  for (const sub of ['r', 'years']) rmSync(join(TILES, sub), { recursive: true, force: true });
   const ex = spawnSync('tar', ['-xf', tmp, '--strip-components=1', '-C', TILES], { stdio: 'inherit' });
   try { unlinkSync(tmp); } catch { /* ignore */ }
   if (ex.status !== 0) throw new Error(`tar extract failed with status ${ex.status}`);
