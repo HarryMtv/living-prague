@@ -23,6 +23,7 @@ Prague uses 223,730 official 3D building meshes from IPR Praha (`budovy_ipr_4326
 ### 3. Building Cards & Wikipedia (`r/*.json.gz`)
 265k+ buildings combine OSM/RÚIAN addresses, NPÚ Památkový katalog links, IPR Praha heritage building ages (`ppr_stari_budov_body/MapServer/1`, 3,863 historic centre matches), and 19k+ Wikidata/Wikipedia/Commons entries.
 - **Czech Wikipedia fallback (`server/src/main.ts`):** `/city/wiki/<QID>.json` supports an optional `cs:` title prefix in `r/wiki.json` so buildings without an English Wikipedia article fall back to Czech Wikipedia.
+- **Tile-index ordering invariant (`cities/prague/bake/records.py`):** Building tiles must be loaded in numeric `(tx, ty)` order and each tile must record its explicit `(offset, count)` slice into the flat `RECS` array. Mixing lexicographic filename order (`sorted(glob.glob(...))`) when building `all_boxes`/`RECS` with numeric tuple order (`sorted(TILES.items())`) when writing `r/<tx>_<ty>.json.gz` shifts records across almost every tile (and cascades into `years.ts`). Always re-run `years.ts` whenever `r/*.json.gz` changes.
 
 ### 4. Under-the-City Baked Overlays (`o/*.json.gz`)
 6 overlays baked from IPR Praha (`zaplavova_uzemi/MapServer`: `flood-q20`, `flood-q100`, `flood-2002`, `flood-barriers`) and OSM (`tunnels` — Blanka/Strahov/Mrázovka/etc., `rail-tunnels` — Metro A/B/C & rail).

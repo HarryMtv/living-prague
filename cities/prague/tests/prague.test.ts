@@ -6,7 +6,7 @@ import { ROOT, tilesCity, tilesDir } from '../../../server/src/core/load.ts';
 import { localTime } from '../../../server/src/core/adapter.ts';
 import { sunMoon, phenology } from '../../../web/src/engine/sky.ts';
 import { toX, toZ } from '../../../shared/geo.ts';
-import { decodeHeight } from '../../../web/src/engine/codec.ts';
+import { decodeHeight, decodeTile } from '../../../web/src/engine/codec.ts';
 import { Intelligence } from '../../../server/src/intel/engine.ts';
 import { Store } from '../../../server/src/core/store.ts';
 import type { CityEvent, Entity } from '../../../shared/model.ts';
@@ -169,6 +169,26 @@ describe.skipIf(!existsSync(city + '/meta.json') || tilesCity() !== 'prague')('b
     expect(wiki.Q193369?.[0]).toBe('Prague Castle');
   });
 
+  it('aligns baked building records with their true 3D tile and geographic coordinates', () => {
+    const check = (tx: number, ty: number, addr: string, lat: number, lon: number) => {
+      const bBuf = gunzipSync(readFileSync(join(city, `b/${tx}_${ty}.bin.gz`)));
+      const tile = decodeTile(bBuf.buffer.slice(bBuf.byteOffset, bBuf.byteOffset + bBuf.byteLength) as ArrayBuffer);
+      const I = tile.s.info as Int16Array;
+      const rec = JSON.parse(gunzipSync(readFileSync(join(city, `r/${tx}_${ty}.json.gz`))).toString()) as { p: { a?: string }[]; b: number[] };
+      expect(rec.b.length).toBe(I.length / 7);
+      const bIdx = rec.b.findIndex((ri) => ri >= 0 && rec.p[ri]?.a === addr);
+      expect(bIdx).toBeGreaterThanOrEqual(0);
+      const cx = tx * 1000 + 500 + (I[bIdx * 7] + I[bIdx * 7 + 2]) / 8;
+      const cy = ty * 1000 + 500 + (I[bIdx * 7 + 1] + I[bIdx * 7 + 3]) / 8;
+      expect(Math.hypot(cx - toX(lon), cy - -toZ(lat))).toBeLessThan(35);
+    };
+    check(0, 2, 'Tusarova 1384/25', 50.10206, 14.44829);
+    check(-2, 1, 'Staroměstské náměstí 1/3', 50.08696, 14.42028);
+    check(-2, -1, 'Rašínovo nábřeží 1981/80', 50.07541, 14.41411);
+    const tile03 = JSON.parse(gunzipSync(readFileSync(join(city, 'r/0_3.json.gz'))).toString()) as { p: { a?: string }[] };
+    expect(tile03.p.some((r) => r.a === 'Tusarova 1384/25')).toBe(false);
+  });
+
   it('bakes Vltava flood lines, flood barriers, Blanka road tunnels and Metro tunnels', () => {
     const oMeta = join(city, 'o/meta.json');
     expect(existsSync(oMeta)).toBe(true);
@@ -193,6 +213,33 @@ describe.skipIf(!existsSync(city + '/meta.json') || tilesCity() !== 'prague')('b
     expect(meta.tiles.m.length).toBeGreaterThan(500);
     expect(meta.tiles.l.length).toBeGreaterThan(20);
     expect(existsSync(join(city, 'years/b', meta.tiles.b[0] + '.bin.gz'))).toBe(true);
+
+    // Verify per-vertex years stay aligned with building records (Dancing House in tile -2_-1, built 1994)
+    const bBuf = gunzipSync(readFileSync(join(city, 'b/-2_-1.bin.gz')));
+    const tile = decodeTile(bBuf.buffer.slice(bBuf.byteOffset, bBuf.byteOffset + bBuf.byteLength) as ArrayBuffer);
+    const pos = tile.s.p as Int16Array;
+    const I = tile.s.info as Int16Array;
+    const rec = JSON.parse(gunzipSync(readFileSync(join(city, 'r/-2_-1.json.gz'))).toString()) as { p: { a?: string; y?: number }[]; b: number[] };
+    const bIdx = rec.b.findIndex((ri) => ri >= 0 && rec.p[ri]?.a === 'Rašínovo nábřeží 1981/80');
+    expect(bIdx).toBeGreaterThanOrEqual(0);
+    const expectedYear = rec.p[rec.b[bIdx]].y!;
+    expect(expectedYear).toBe(1994);
+    const yBuf = gunzipSync(readFileSync(join(city, 'years/b/-2_-1.bin.gz')));
+    const runs = new Uint16Array(yBuf.buffer, yBuf.byteOffset, yBuf.byteLength / 2);
+    const x0 = I[bIdx * 7] / 4 - 1, n0 = I[bIdx * 7 + 1] / 4 - 1, x1 = I[bIdx * 7 + 2] / 4 + 1, n1 = I[bIdx * 7 + 3] / 4 + 1;
+    let v = 0, inside = 0, matched = 0;
+    for (let i = 0; i + 1 < runs.length; i += 2) {
+      const cnt = runs[i], yr = runs[i + 1];
+      for (let end = v + cnt; v < end; v++) {
+        const vx = pos[v * 4] / 16, vn = -pos[v * 4 + 2] / 16;
+        if (vx >= x0 && vx <= x1 && vn >= n0 && vn <= n1) {
+          inside++;
+          if (yr === expectedYear) matched++;
+        }
+      }
+    }
+    expect(inside).toBeGreaterThan(20);
+    expect(matched / inside).toBeGreaterThan(0.5);
   });
 });
 
