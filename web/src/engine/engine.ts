@@ -59,15 +59,16 @@ export class Engine {
   diag() { return `${this.gpu.replace(/^ANGLE \((.*)\)$/, '$1').replace(/ \(0x[0-9A-Fa-f]+\)/g, '').replace(/Direct3D11 vs_\S+ ps_\S+,?\s*/, 'D3D11 ').slice(0, 90)} · ${this.tier}${this.auto ? ' (auto)' : ''}${this.shed ? ` · shed ${this.shed}` : ''} · ${this.post.w}×${this.post.h} → ${this.post.ow}×${this.post.oh} · ${Math.round(this.fps)} fps`; }
   /** metres per CSS pixel at the focus */
   get mpp() { return (this.rig.pose.dist * 2 * Math.tan((this.rig.cam.fov * Math.PI) / 360)) / this.canvas.clientHeight; }
-  sDirty = true; private sKey = ''; private sAge = 0; private rTick = 0;
+  sDirty = true; private sKey = ''; private sAge = 0; private rTick = 0; private lastDist = 0; private zooming = false;
   private shadow() {
     const p = this.rig.pose, farCut = this.shed >= 3 ? 9000 : this.shed >= 2 ? 12000 : Infinity;
+    this.zooming = Math.abs(p.dist - this.lastDist) > p.dist * 0.004; this.lastDist = p.dist;
     const on = (U.uSunCol.value.x + U.uSunCol.value.y) * 0.5 > 0.06 && p.dist < farCut; U.uShadowOn.value = on ? 1 : 0; if (!on) return;
     // The map is fixed in the world, so it is redrawn only when the view, the sun or the loaded city changes, and now and then for moving vehicles.
-    const L = U.uSunDir.value, dq = this.shed >= 1 ? 12 : 30, aq = this.shed >= 1 ? 6 : 3;
+    const L = U.uSunDir.value, dq = this.shed >= 1 || this.zooming ? 12 : 30, aq = this.shed >= 1 || this.zooming ? 6 : 3;
     const key = `${Math.round(p.x / (p.dist * 0.02))},${Math.round(p.z / (p.dist * 0.02))},${Math.round(Math.log(p.dist) * dq)},${Math.round(p.az / aq)},${Math.round(p.tilt / aq)},${L.x.toFixed(3)},${L.y.toFixed(3)},${this.city.casters.length},${this.city.built}`;
     if (key === this.sKey && !this.sDirty && ++this.sAge < 24) return;
-    if (this.shed >= 1 && this.sKey && !this.sDirty && ++this.sAge < 4) return;
+    if ((this.zooming || this.shed >= 1) && this.sKey && !this.sDirty && ++this.sAge < (this.zooming ? 6 : 4)) return;
     this.sKey = key; this.sDirty = false; this.sAge = 0;
     const R = Math.min(Math.max(420, p.dist * 0.44), 14000) * Math.max(1, this.rig.cam.aspect * 0.62), c = this.sCam, f = this.rig.focus;
     // bias coverage away from the camera, where a tilted view sees more ground
@@ -109,14 +110,14 @@ export class Engine {
     if (this.frameMs > 21) { this.slow += this.frameMs > 40 ? 2 : 1; this.fast = 0; } else if (this.frameMs < 17.6) { this.fast++; this.slow = Math.max(0, this.slow - 1); } else { this.slow = Math.max(0, this.slow - 1); this.fast = 0; }
     if (now > this.capUntil) this.cap = 1;
     if (now > this.shedUntil) this.shedFloor = 0;
-    if (this.slow >= 3) {
+    if (this.slow >= (this.frameMs > 36 ? 2 : 3)) {
       this.slow = 0;
       if (now - this.raisedAt < 9000) { this.cap = Math.max(c.minScale, this.scale - 0.1); this.capUntil = now + 180e3; }
       if (now - this.shedLoweredAt < 9000) { this.shedFloor = Math.min(3, this.shed + 1); this.shedUntil = now + 180e3; }
-      if (this.shed < 1) { this.shed = 1; this.applyShed(); this.settle = now + 1200; }
-      else if (this.shed < 2 && this.frameMs > 24) { this.shed = 2; this.applyShed(); this.settle = now + 1200; }
-      else if (this.scale > c.minScale + 0.01) { this.scale = Math.max(c.minScale, this.scale - 0.1); this.settle = now + 1500; this.resize(); }
-      else if (this.shed < 3 && this.frameMs > 30) { this.shed = 3; this.applyShed(); this.settle = now + 1200; }
+      if (this.shed < 1) { this.shed = 1; this.applyShed(); this.settle = now + 800; }
+      else if (this.shed < 2 && this.frameMs > 24) { this.shed = 2; this.applyShed(); this.settle = now + 800; }
+      else if (this.shed < 3 && this.frameMs > 28) { this.shed = 3; this.applyShed(); this.settle = now + 800; }
+      else if (this.scale > c.minScale + 0.01 && (!this.zooming || this.frameMs > 45)) { this.scale = Math.max(c.minScale, this.scale - 0.1); this.settle = now + 1500; this.resize(); }
       else if (i > 0 && this.frameMs > 36 && ++this.dire >= 3) { this.dire = 0; this.ceiling = i - 1; this.shed = Math.min(this.shed, 1); this.apply(TIERS[i - 1]); }
     } else if (this.fast >= 16) {
       this.fast = 0; this.dire = 0;

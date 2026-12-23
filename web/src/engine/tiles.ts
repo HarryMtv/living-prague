@@ -132,7 +132,8 @@ export class City {
   /** Choose levels for this frame. `dist` is camera distance to each tile in metres. */
   update(cam: THREE.PerspectiveCamera, frustum: THREE.Frustum, focus: THREE.Vector3, budgetMs = 5) {
     this.frame++;
-    const end = performance.now() + budgetMs; while (this.ready.length && performance.now() < end) this.ready.shift()!();
+    const end = performance.now() + budgetMs, maxBuild = this.loadedOnce ? 1 : 4;
+    for (let b = 0; this.ready.length && b < maxBuild && performance.now() < end; b++) this.ready.shift()!();
     const pxScale = Math.tan((cam.fov * Math.PI) / 360) * 2, q = this.quality, sph = this.sph;
     const NEAR_G = (3300 * q) / pxScale, FULL = (2100 * q) / pxScale, MID = (6400 * q) / pxScale, TREE = (2700 * q) / pxScale, TREE1 = (1000 * q) / pxScale; let water = false;
     for (const t of this.tiles.values()) if (t.state === 2) for (const o of t.objs) o.visible = false;
