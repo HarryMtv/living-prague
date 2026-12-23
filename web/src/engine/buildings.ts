@@ -34,6 +34,9 @@ void main(){
   if(up>.32){ alb=roof*(.9+.2*r3); float pitched=1.-smoothstep(.93,.985,up); alb*=.94+.1*noise(vP.xz*.07+r);
     if(pitched>.5&&px<.5) alb*=.93+.09*step(.5,fract(vP.y*3.2));
     if(pitched<.5&&st!=0&&st!=8){ float g=h21(floor(vP.xz/5.)+r*91.); alb=mix(alb,alb*.72,step(.94,g)*smoothstep(3.,.8,px)); } ao=1.;
+  } else if(uMode>1.5&&uFarSimple>.5){
+    alb=wall; ao=mix(.58,1.,smoothstep(-1.,9.,vH));
+    if(wf>.01&&uLamps>.02&&vH>0.&&vH<H-.5){ float band=step(.35,fract(vH/fh)); emit+=mix(vec3(1.,.72,.42),vec3(.88,.92,1.),step(.5,r2))*wf*wfh*band*uLamps*(.16+.34*r3); }
   } else {
     ${'' /* the facade tangent comes from a quantized bearing, so windows hold still however noisy the derivative normal is */}
     float th=floor(atan(N.x,-N.z)*162.97466+.5)/162.97466; vec2 tq=vec2(cos(th),sin(th)); float u=dot(vP.xz,tq); float v=vH; alb=wall;
