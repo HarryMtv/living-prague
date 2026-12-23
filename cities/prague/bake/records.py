@@ -126,8 +126,11 @@ def read_tile_info(path):
 TILES = {}
 all_boxes = []
 all_meta = []  # (tx, ty, idx, h, name)
-for f in sorted(glob.glob(f'{OUT}/b/*.bin.gz')):
-    tx, ty = map(int, os.path.basename(f)[:-7].split('_'))
+tile_files = sorted(
+    ((tuple(map(int, os.path.basename(f)[:-7].split('_'))), f) for f in glob.glob(f'{OUT}/b/*.bin.gz')),
+    key=lambda item: item[0],
+)
+for (tx, ty), f in tile_files:
     I, names = read_tile_info(f)
     if not len(I):
         continue
@@ -140,7 +143,8 @@ for f in sorted(glob.glob(f'{OUT}/b/*.bin.gz')):
     cx = (x0 + x1) * 0.5
     cy = (y0 + y1) * 0.5
     ni = I[:, 6].astype('i4')
-    TILES[tx, ty] = (x0, y0, x1, y1, cx, cy, h, ni, names)
+    offset = len(all_boxes)
+    TILES[tx, ty] = (offset, len(I))
     for idx in range(len(I)):
         all_boxes.append(shapely.box(x0[idx], y0[idx], x1[idx], y1[idx]))
         nm = names[ni[idx]] if 0 <= ni[idx] < len(names) else ''
@@ -443,13 +447,11 @@ for f in glob.glob(f'{OUT}/r/*'):
 
 tot = got = withy = withwk = withh = 0
 H256 = hashlib.sha256()
-cursor = 0
-for (tx, ty), tdata in sorted(TILES.items()):
-    n_bld = len(tdata[0])
+for (tx, ty), (offset, n_bld) in sorted(TILES.items()):
     recs, out = [], []
     dedup = {}
     for idx in range(n_bld):
-        r = RECS[cursor + idx]
+        r = RECS[offset + idx]
         if not r:
             out.append(-1)
             continue
@@ -464,12 +466,30 @@ for (tx, ty), tdata in sorted(TILES.items()):
         withy += 'y' in r
         withwk += 'wk' in r
         withh += 'h' in r
-    cursor += n_bld
     tot += n_bld
     if recs:
         body = gzip.compress(json.dumps({'p': recs, 'b': out}, separators=(',', ':'), ensure_ascii=False).encode(), 9, mtime=0)
         H256.update(body)
         open(f'{OUT}/r/{tx}_{ty}.json.gz', 'wb').write(body)
+
+assert tot == len(RECS), f'building count mismatch: {tot} != {len(RECS)}'
+# Self-check: verify iconic Prague addresses landed in the tile & box matching their real coordinates
+for ref_addr, ref_lat, ref_lon in (
+    ('Rašínovo nábřeží 1981/80', 50.07541, 14.41411),
+    ('Staroměstské náměstí 1/3', 50.08696, 14.42028),
+):
+    rx, ry = fwd(ref_lon, ref_lat)
+    tx, ty = int(np.floor(rx / TILE)), int(np.floor(ry / TILE))
+    ref_path = f'{OUT}/r/{tx}_{ty}.json.gz'
+    if (tx, ty) in TILES and os.path.exists(ref_path):
+        d = json.loads(gzip.open(ref_path).read())
+        offset, _ = TILES[tx, ty]
+        hits = [i for i, ri in enumerate(d['b']) if ri >= 0 and d['p'][ri].get('a') == ref_addr]
+        assert hits, f'sanity check failed: {ref_addr} missing from tile {tx}_{ty}'
+        box = all_boxes[offset + hits[0]]
+        bx, by = (box.bounds[0] + box.bounds[2]) * 0.5, (box.bounds[1] + box.bounds[3]) * 0.5
+        dist = float(np.hypot(bx - rx, by - ry))
+        assert dist < 35.0, f'sanity check failed: {ref_addr} is {dist:.1f} m from expected coords'
 
 meta = {
     'v': H256.hexdigest()[:10],
