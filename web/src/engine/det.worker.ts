@@ -8,17 +8,14 @@ const PAL = [
   '#86837f', '#7a7774', '#6f6d6b', '#6e6f72', '#8a8987', '#8d8274', '#9c948a', '#4f7f8e', '#b2aca2', '#a0685a', '#c8c0b0',
 ];
 
-// Surface class values encoded into the 512x512 mask texture:
-// 0 = land/yard, 64 = vegetation, 128 = sidewalk/plaza/footpath, 192 = road/asphalt, 255 = rail/tram
-function maskClass(m: number): number {
-  if ((m >= 1 && m <= 6) || m === 8 || m === 18 || m === 24 || m === 25) return 64;
-  if (m === 17 || m === 27 || m === 28 || m === 40) return 128;
-  if ((m >= 29 && m <= 34) || m === 39) return 192;
-  if (m === 35) return 255;
-  return 0;
+// Independent RGB mask channels (allows smooth LinearFilter + Canvas AA with zero false halos):
+// R = vegetation, G = sidewalk/plaza/footpath, B = road/rail, black = urban land/yard
+function maskColor(m: number): string {
+  if ((m >= 1 && m <= 6) || m === 8 || m === 18 || m === 24 || m === 25) return '#f00';
+  if (m === 17 || m === 27 || m === 28 || m === 40) return '#0f0';
+  if ((m >= 29 && m <= 35) || m === 39) return '#00f';
+  return '#000';
 }
-
-const MASK_GRAY: Record<number, string> = { 0: '#000', 64: '#404040', 128: '#808080', 192: '#c0c0c0', 255: '#fff' };
 
 function drawMeshByMat(
   ctx: OffscreenCanvasRenderingContext2D,
@@ -57,8 +54,7 @@ function drawMeshByMat(
     }
     ctx.fillStyle = col;
     ctx.fill();
-    const mc = maskClass(m);
-    mctx.fillStyle = MASK_GRAY[mc];
+    mctx.fillStyle = maskColor(m);
     mctx.fill();
   }
 }
@@ -220,43 +216,41 @@ self.onmessage = async (e: MessageEvent<{ id: number; url: string; size: number 
     if (!r.ok) throw new Error(String(r.status));
     const { s } = decodeTile(await r.arrayBuffer());
 
+    const maskSize = size >= 2048 ? 1024 : 512;
     const canvas = new OffscreenCanvas(size, size);
     const ctx = canvas.getContext('2d')!;
-    const mCanvas = new OffscreenCanvas(MASK_SIZE, MASK_SIZE);
-    const mctx = mCanvas.getContext('2d', { willReadFrequently: true })!;
+    const mCanvas = new OffscreenCanvas(maskSize, maskSize);
+    const mctx = mCanvas.getContext('2d')!;
 
     ctx.fillStyle = PAL[0];
     ctx.fillRect(0, 0, size, size);
     mctx.fillStyle = '#000';
-    mctx.fillRect(0, 0, MASK_SIZE, MASK_SIZE);
+    mctx.fillRect(0, 0, maskSize, maskSize);
 
     // 1. Base landuse polygons (excluding water, which renders as its own reflective mesh)
     if (s.bp && s.ba && s.bi) {
-      drawMeshByMat(ctx, mctx, s.bp, s.ba, s.bi, size, MASK_SIZE, (m) => m !== 37, []);
+      drawMeshByMat(ctx, mctx, s.bp, s.ba, s.bi, size, maskSize, (m) => m !== 37, []);
     }
 
     // 2. Overlay surfaces in clean painter's order so parks, yards, plazas & roads merge seamlessly
     if (s.op && s.oa && s.oi) {
       // Urban landuse zones first (residential, commercial, industrial, campus, railyard, construction, etc.)
-      drawMeshByMat(ctx, mctx, s.op, s.oa, s.oi, size, MASK_SIZE, (m) => (m >= 10 && m <= 15) || (m >= 18 && m <= 21) || m === 36, [10, 11, 12, 13, 14, 15, 18, 19, 20, 21, 36]);
+      drawMeshByMat(ctx, mctx, s.op, s.oa, s.oi, size, maskSize, (m) => (m >= 10 && m <= 15) || (m >= 18 && m <= 21) || m === 36, [10, 11, 12, 13, 14, 15, 18, 19, 20, 21, 36]);
       // Parks, woods, grass, pitches, cemeteries, golf, beach, wetlands, scrub, playgrounds, tracks, pools
-      drawMeshByMat(ctx, mctx, s.op, s.oa, s.oi, size, MASK_SIZE, (m) => (m >= 1 && m <= 9) || (m >= 22 && m <= 26), [1, 25, 2, 24, 8, 9, 5, 6, 3, 4, 7, 23, 22, 26]);
+      drawMeshByMat(ctx, mctx, s.op, s.oa, s.oi, size, maskSize, (m) => (m >= 1 && m <= 9) || (m >= 22 && m <= 26), [1, 25, 2, 24, 8, 9, 5, 6, 3, 4, 7, 23, 22, 26]);
       // Sidewalks, plazas, footpaths, parking, concourse
-      drawMeshByMat(ctx, mctx, s.op, s.oa, s.oi, size, MASK_SIZE, (m) => m === 16 || m === 17 || m === 27 || m === 28 || m === 40, [16, 17, 40, 27, 28]);
+      drawMeshByMat(ctx, mctx, s.op, s.oa, s.oi, size, maskSize, (m) => m === 16 || m === 17 || m === 27 || m === 28 || m === 40, [16, 17, 40, 27, 28]);
       // Roads (service -> street -> avenue -> highway -> busway -> taxiway -> runway)
-      drawMeshByMat(ctx, mctx, s.op, s.oa, s.oi, size, MASK_SIZE, (m) => (m >= 29 && m <= 34) || m === 39, [29, 30, 31, 32, 39, 34, 33]);
+      drawMeshByMat(ctx, mctx, s.op, s.oa, s.oi, size, maskSize, (m) => (m >= 29 && m <= 34) || m === 39, [29, 30, 31, 32, 39, 34, 33]);
       // Rail / tramway base strips
-      drawMeshByMat(ctx, mctx, s.op, s.oa, s.oi, size, MASK_SIZE, (m) => m === 35, [35]);
+      drawMeshByMat(ctx, mctx, s.op, s.oa, s.oi, size, maskSize, (m) => m === 35, [35]);
       // Crisp lane markings, curb rims & steel tram/rail tracks on top
       drawRoadDetails(ctx, s.op, s.oa, s.oi, size);
     }
 
     const bitmap = canvas.transferToImageBitmap();
-    const imgData = mctx.getImageData(0, 0, MASK_SIZE, MASK_SIZE).data;
-    const mask = new Uint8Array(MASK_SIZE * MASK_SIZE);
-    for (let i = 0, j = 0; i < mask.length; i++, j += 4) mask[i] = imgData[j];
-
-    (self as any).postMessage({ id, bitmap, mask, maskSize: MASK_SIZE }, [bitmap, mask.buffer]);
+    const maskBitmap = mCanvas.transferToImageBitmap();
+    (self as any).postMessage({ id, bitmap, maskBitmap }, [bitmap, maskBitmap]);
   } catch (err) {
     (self as any).postMessage({ id, error: String(err) });
   }

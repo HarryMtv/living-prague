@@ -12,7 +12,7 @@ export interface CityMeta {
   tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]>; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number };
-interface DetLayer { tex: THREE.Texture; mask: THREE.DataTexture; mat: THREE.ShaderMaterial }
+interface DetLayer { tex: THREE.Texture; mask: THREE.Texture; mat: THREE.ShaderMaterial }
 interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; roads?: Float32Array; baseMesh?: THREE.Mesh; ovMesh?: THREE.Mesh; detState?: 0 | 1 | 2; det?: DetLayer; bytes: number; wantT: number; fails: number }
 
 /** Extract traffic-bearing road segments from a ground tile's ribbon geometry before GPU upload frees the arrays.
@@ -109,14 +109,16 @@ export class City {
       this.detInflight--;
       if (d.error || t.state !== 2 || !t.baseMesh) {
         d.bitmap?.close?.();
+        d.maskBitmap?.close?.();
         if (t.detState === 1) t.detState = 0;
         return;
       }
       const tex = new THREE.Texture(d.bitmap);
       tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true;
       tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.anisotropy = 8; tex.needsUpdate = true;
-      const mask = new THREE.DataTexture(d.mask, d.maskSize, d.maskSize, THREE.RedFormat);
-      mask.flipY = false; mask.minFilter = THREE.NearestFilter; mask.magFilter = THREE.NearestFilter; mask.needsUpdate = true;
+      const mask = new THREE.Texture(d.maskBitmap);
+      mask.flipY = false; mask.generateMipmaps = true;
+      mask.minFilter = THREE.LinearMipmapLinearFilter; mask.magFilter = THREE.LinearFilter; mask.anisotropy = 4; mask.needsUpdate = true;
       const mat = groundMaterial('base');
       mat.uniforms.uDetOn.value = 1;
       mat.uniforms.uDetTex.value = tex;
@@ -130,6 +132,7 @@ export class City {
     if (t.det) {
       if (t.baseMesh) t.baseMesh.material = this.mats.base;
       (t.det.tex.image as ImageBitmap | undefined)?.close?.();
+      (t.det.mask.image as ImageBitmap | undefined)?.close?.();
       t.det.tex.dispose(); t.det.mask.dispose(); t.det.mat.dispose();
       t.det = undefined;
     }

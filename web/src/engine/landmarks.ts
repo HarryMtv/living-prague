@@ -166,7 +166,7 @@ void main() {
   float sunSpec = pow(max(dot(N, H), 0.0), shininess) * (1.0 - rough * 0.75) * (0.15 + uMetalness * 0.85);
   col += uSunCol * specTint * sunSpec * shadowAt(vW, N);
 
-  // Nighttime emissive windows / warm architectural floodlight
+  // Nighttime emissive windows & lamps only (walls/roofs use the same scene lighting as regular buildings)
   vec3 emit = uEmissive;
 #ifdef USE_EMISSIVE_MAP
   emit *= texture2D(uEmissiveMap, vUv).rgb;
@@ -185,12 +185,15 @@ function wrapGlbMaterial(src: THREE.Material, hasVertexColor: boolean): THREE.Sh
   const emitCol = m.emissive ? m.emissive.clone().multiplyScalar(m.emissiveIntensity ?? 1) : new THREE.Color(0, 0, 0);
   // Subtle nighttime glow for untextured window/glass/lamp materials (e.g. Open Landmarks GLBs)
   if (!m.emissiveMap && emitCol.r + emitCol.g + emitCol.b < 0.01) {
-    if (/lamp/i.test(m.name)) emitCol.setRGB(1.3, 1.05, 0.65);
-    else if (/window|glass/i.test(m.name)) emitCol.setRGB(0.55, 0.44, 0.28);
+    if (/lamp/i.test(m.name)) emitCol.setRGB(1.1, 0.88, 0.52);
+    else if (/window|glass/i.test(m.name)) emitCol.setRGB(0.38, 0.30, 0.19);
   }
+  // glTF baseColorFactor is linear; engine shaders (buildings.ts) operate in sRGB-like albedo space
+  const baseCol = m.color ? m.color.clone() : new THREE.Color(1, 1, 1);
+  if (!m.map) baseCol.convertLinearToSRGB();
   const uniforms: Record<string, THREE.IUniform> = {
     ...U,
-    uColor: { value: (m.color ? m.color.clone() : new THREE.Color(1, 1, 1)) },
+    uColor: { value: baseCol },
     uEmissive: { value: emitCol },
     uRoughness: { value: typeof m.roughness === 'number' ? m.roughness : 0.78 },
     uMetalness: { value: typeof m.metalness === 'number' ? m.metalness : 0.0 },
@@ -302,18 +305,19 @@ export class Landmarks {
         for (let k = 0; k < info.length; k += 7) {
           const nm = names[info[k + 6]];
           if (!nm || !item.hideRx.some((rx) => rx.test(nm))) continue;
-          const x0 = cx + info[k] * 0.25 - 1.5, x1 = cx + info[k + 2] * 0.25 + 1.5;
+          const x0 = cx + info[k] * 0.25 - 0.5, x1 = cx + info[k + 2] * 0.25 + 0.5;
           const za = cz - info[k + 1] * 0.25, zb = cz - info[k + 3] * 0.25;
-          const z0 = Math.min(za, zb) - 1.5, z1 = Math.max(za, zb) + 1.5;
+          const z0 = Math.min(za, zb) - 0.5, z1 = Math.max(za, zb) + 0.5;
           const y0 = info[k + 4] * 0.25 - 4, y1 = info[k + 5] * 0.25 + 6;
+          const rxReach = item.spec.hideBox ? Math.max(40, item.spec.hideBox[0] + 25, item.spec.hideBox[1] + 25) : 40;
           // Ensure this named box is actually near the landmark's coordinates
-          if (item.x >= x0 - 40 && item.x <= x1 + 40 && item.z >= z0 - 40 && item.z <= z1 + 40) {
+          if (item.x >= x0 - rxReach && item.x <= x1 + rxReach && item.z >= z0 - rxReach && item.z <= z1 + rxReach) {
             aabbs.push([x0, x1, z0, z1, y0, y1]);
             matchedNamed = true;
           }
         }
       }
-      if (item.spec.hideBox) {
+      if (!matchedNamed && item.spec.hideBox) {
         const [hw, hd, maxH] = item.spec.hideBox;
         const rad = ((item.spec.rotY ?? 0) * Math.PI) / 180;
         obbs.push([item.x, item.z, Math.cos(rad), Math.sin(rad), hw, hd, maxH + 400]);

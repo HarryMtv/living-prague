@@ -29,33 +29,31 @@ void main(){
   float px=max(length(dFdx(vW)),length(dFdy(vW)));
   vec3 N=terrainN(vW.xz,2.1); float rough=noise(vW.xz*.011)*.6+noise(vW.xz*.0017)*.4; vec3 emit=vec3(0.); float road=0.;
   if(uDetOn>.5){
-    ${'' /* near high-res rasterized ground tile (roads, curbs, lanes, tram rails, sidewalks, plazas baked into one seamless texture) */}
+    ${'' /* near high-res rasterized ground tile with smooth independent RGB surface mask (R=veg, G=pave, B=road/rail) */}
     vec2 duv=clamp((vL+500.)*.001,vec2(.0005),vec2(.9995));
     vec3 alb=texture2D(uDetTex,duv).rgb;
-    float dm=texture2D(uDetMask,duv).r;
-    bool veg=dm>.14&&dm<.38;
-    bool pave=dm>.38&&dm<.63;
-    bool isRoad=dm>.63&&dm<.88;
-    bool isRail=dm>.88;
-    road=isRoad?1.:isRail?.3:0.;
+    vec3 dm=texture2D(uDetMask,duv).rgb;
+    float vegW=dm.r, paveW=dm.g, roadW=dm.b, yardW=clamp(1.-vegW-paveW-roadW,0.,1.);
+    road=roadW;
     float micro=smoothstep(.85,.08,px);
-    if(veg){
+    if(vegW>.01){
       float s=noise(vW.xz*.045), s2=noise(vW.xz*.14+2.3);
       vec3 lush=mix(alb*vec3(.92,1.06,.86),alb*vec3(1.06,1.02,.82),s);
       vec3 dorm=mix(vec3(.34,.36,.22),vec3(.44,.42,.26),s);
-      alb=mix(lush,dorm,(1.-uGrass)*.55);
-      alb=mix(alb,mix(vec3(.46,.30,.12),vec3(.52,.38,.14),s2),uAutumn*uLeaf*.35);
-      ${'' /* multi-scale grass clumps, meadow patches, and close-up blade speckle + normal bump */}
+      vec3 vAlb=mix(lush,dorm,(1.-uGrass)*.55);
+      vAlb=mix(vAlb,mix(vec3(.46,.30,.12),vec3(.52,.38,.14),s2),uAutumn*uLeaf*.35);
       float meso=smoothstep(2.5,.22,px), microG=smoothstep(.75,.06,px);
       float tuft=noise(vW.xz*.42)*.55+noise(vW.xz*1.25+1.7)*.45;
       float blade=noise(vW.xz*3.6)*.55+noise(vW.xz*9.5+.8)*.45;
-      alb*=(.84+.30*rough)*mix(1.,.82+.38*tuft,meso)*mix(1.,.80+.42*blade,microG);
+      vAlb*=(.84+.30*rough)*mix(1.,.82+.38*tuft,meso)*mix(1.,.80+.42*blade,microG);
+      alb=mix(alb,vAlb,vegW);
       if(microG>.001){
         float g1=noise(vW.xz*4.2), g2=noise(vW.xz*4.2+vec2(.08,0.)), g3=noise(vW.xz*4.2+vec2(0.,.08));
-        N=normalize(N+vec3(g1-g2,0.,g1-g3)*3.2*microG);
+        N=normalize(N+vec3(g1-g2,0.,g1-g3)*3.2*microG*vegW);
       }
-    } else if(pave){
-      float pvVis=smoothstep(.65,.08,px);
+    }
+    if(paveW>.01){
+      float pvVis=smoothstep(.65,.08,px)*paveW;
       if(pvVis>.001){
         vec2 puv=vW.xz*1.65; vec2 cell=floor(puv); vec2 pf=fract(puv);
         float grout=smoothstep(.04,.11,pf.x)*smoothstep(.04,.11,1.-pf.x)*smoothstep(.04,.11,pf.y)*smoothstep(.04,.11,1.-pf.y);
@@ -63,48 +61,48 @@ void main(){
         float grit=.94+.12*noise(vW.xz*4.5);
         alb*=mix(1.,tone*grit*mix(.86,1.,grout),pvVis);
       }
-    } else if(isRoad||isRail){
-      alb*=.95+.09*noise(vW.xz*.021);
+    }
+    if(roadW>.01){
+      float rMul=.95+.09*noise(vW.xz*.021);
       if(micro>.001){
         float gr=noise(vW.xz*1.6)*.6+noise(vW.xz*4.9+1.7)*.4;
-        alb*=.93+.14*mix(.5,gr,micro);
+        rMul*=.93+.14*mix(.5,gr,micro);
       }
-    } else {
-      ${'' /* courtyards & urban ground: subtle stone/gravel micro-grain so yards never look like flat plastic */}
-      alb*=.94+.12*rough;
+      alb*=mix(1.,rMul,roadW);
+    }
+    if(yardW>.01){
+      float yMul=.94+.12*rough;
       if(micro>.001){
         float gr=noise(vW.xz*1.1)*.55+noise(vW.xz*3.4+.9)*.45;
-        alb*=.93+.14*mix(.5,gr,micro);
+        yMul*=.93+.14*mix(.5,gr,micro);
       }
+      alb*=mix(1.,yMul,yardW);
     }
-    float plow=isRoad?.22:pave?.45:1.;
+    float plow=mix(1.,mix(.45,.22,roadW),clamp(paveW+roadW,0.,1.));
     float sn=uSnow*plow*smoothstep(.2,.75,N.y)*(.72+.28*smoothstep(.2,.7,rough));
-    if(veg&&sn>.02&&sn<.85){
+    if(vegW>.05&&sn>.02&&sn<.85){
       float poke=noise(vW.xz*.85)*.6+noise(vW.xz*3.1+.5)*.4;
-      sn*=smoothstep(.15,.72,poke+.35*sn);
+      sn*=mix(1.,smoothstep(.15,.72,poke+.35*sn),vegW);
     }
     if(sn>.1&&px<.8){
       float s1=noise(vW.xz*.55), s2=noise(vW.xz*.55+vec2(.12,0.)), s3=noise(vW.xz*.55+vec2(0.,.12));
       N=normalize(N+vec3(s1-s2,0.,s1-s3)*1.4*sn*smoothstep(.8,.1,px));
     }
     alb=mix(alb,vec3(.86,.88,.92),clamp(sn,0.,1.));
-    alb*=1.-.34*uWet*(1.-sn)*(road>.5||!veg?1.:.45);
+    alb*=1.-.34*uWet*(1.-sn)*mix(1.,.45,vegW);
     vec3 c=lit(alb,N,vW,1.);
-    if(uWet>.02&&!veg&&sn<.5){ vec3 V=normalize(cameraPosition-vW); vec3 R=reflect(-V,normalize(N+vec3(noise(vW.xz*.09)-.5,0.,noise(vW.zx*.09+.4)-.5)*.05)); float fr=.03+.6*pow(1.-max(V.y,0.),5.); c+=sky(R)*fr*uWet*(isRoad?1.:.35); }
+    if(uWet>.02&&vegW<.95&&sn<.5){ vec3 V=normalize(cameraPosition-vW); vec3 R=reflect(-V,normalize(N+vec3(noise(vW.xz*.09)-.5,0.,noise(vW.zx*.09+.4)-.5)*.05)); float fr=.03+.6*pow(1.-max(V.y,0.),5.); c+=sky(R)*fr*uWet*(1.-vegW)*mix(.35,1.,roadW); }
     if(uLamps>.01){
-      if(isRoad||isRail){
+      if(roadW>.01){
         float sp=38.; vec2 gp=vW.xz/sp, gi=floor(gp), gf=fract(gp)-.5; float q=0.;
         for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
           vec2 cId=gi+vec2(float(i),float(j)); vec2 off=(vec2(h21(cId),h21(cId+19.3))-.5)*.32;
           vec2 dv=(vec2(float(i),float(j))+off-gf)*sp; q=max(q,exp(-dot(dv,dv)/220.));
         }
         vec3 lc=mix(vec3(1.,.62,.30),vec3(1.,.83,.60),smoothstep(.35,.65,noise(vW.xz*.0006+.37)));
-        emit+=lc*mix(q,.24,smoothstep(1.,6.,px))*(isRoad?.82:.45)*uLamps*.8*(alb+.12);
-      } else if(pave) {
-        emit+=vec3(1.,.75,.5)*alb*uLamps*.10;
-      } else if(!veg) {
-        emit+=vec3(1.,.75,.5)*alb*uLamps*.045;
+        emit+=lc*mix(q,.24,smoothstep(1.,6.,px))*.82*uLamps*.8*(alb+.12)*roadW;
       }
+      emit+=vec3(1.,.75,.5)*alb*uLamps*(.10*paveW+.045*yardW);
     }
     c+=emit;
     if(uXray>.01) c=mix(c,c*.32+vec3(.012,.018,.026),uXray);

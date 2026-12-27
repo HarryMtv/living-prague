@@ -42,7 +42,8 @@ if os.path.exists(osm_pkl):
 
 
 def underground_flags(pts_xy, mode):
-    if mode not in ('subway', 'commuter', 'lightrail') or tunnel_tree is None:
+    # Prague trams (lightrail) run on the surface; checking them against Metro tunnels falsely marks street trams as u=1
+    if mode not in ('subway', 'commuter') or tunnel_tree is None:
         return np.zeros(len(pts_xy), int)
     # Metro A/B/C is mostly underground; check distance to OSM tunnel segments (22 m tolerance for dual tracks)
     qpts = shapely.points(pts_xy[:, 0], pts_xy[:, 1])
