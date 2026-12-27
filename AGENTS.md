@@ -52,6 +52,8 @@ npm run build && npm start   # Production server on http://localhost:8787
 5. **PowerShell quoting:**
    Avoid complex escaped quotes inside `node -e "..."` in PowerShell; use parameterized SQL (`?`) or write temporary scripts to the scratch folder.
 6. **Verification before replying:**
-   Always run `npm run typecheck` and `npm test` (plus `npm run build` for UI/engine edits, or `npm run probe` for adapter edits) after the final code edit.
-7. **Keep ADRs current:**
+   Always run `npm run typecheck` and `npm test` (which includes `tests/rendering-invariants.test.ts`), plus `npm run build` for UI/engine edits or `npm run probe` for adapter edits. After shader or 3D engine changes, also restart `npm start` and run `npm run verify:scene` to verify 0 WebGL2/GLSL/CSP/Worker errors and visually inspect key viewpoints (both day and night when lighting is touched).
+7. **Ground tile sections, near `det` raster, GLB landmarks & prod HTML cache (see [ADR-006](docs/adr/006-ground-tile-sections-det-raster-and-free-camera.md) & [ADR-007](docs/adr/007-glb-landmarks-facade-atlas-and-building-grounding.md)):**
+   In `g/*.bin.gz`, `bp` only holds base terrain (`0`) and seawalls (`21`); **all parks, woods, grass, yards, plazas, sidewalks, roads, and rails live in `op`**. Keep the 3-channel RGB `uDetMask` (`R=veg, G=pave, B=road/rail`) with `LinearMipmapLinearFilter`, use `groundMaterial('base')` (not `.clone()`), keep `blob:` in `connect-src` CSP and `convertLinearToSRGB()` for untextured GLB `baseColorFactor`, never render `lightrail` trams in `ghost` mode, and remember `server/src/main.ts` caches `dist/index.html` in memory — restart `npm start` after every `npm run build`.
+8. **Keep ADRs current:**
    Whenever you discover a new non-obvious architectural nuance, API quirk, or caching/rendering gotcha, document it in `docs/adr/` and add it to `docs/adr/README.md`.

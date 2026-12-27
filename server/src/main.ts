@@ -19,6 +19,7 @@ import { Store } from './core/store.ts';
 import { userAgent } from './core/http.ts';
 import { Intelligence } from './intel/engine.ts';
 import { parseLatLon, routeProvider, RouteError } from './core/route.ts';
+import { syncLandmarks } from './core/landmarks.ts';
 
 loadEnv(); installLog(); startWatchdog();
 const gz = promisify(gzip);
@@ -69,6 +70,7 @@ setInterval(() => { const ok = runners.filter((r) => r.health.state === 'ok').le
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.bin': 'application/octet-stream', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json',
+  '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json',
 };
 function send(req: IncomingMessage, res: ServerResponse, body: unknown, status = 200, cache = 'no-store') {
   const s = Buffer.from(JSON.stringify(body)), gz = s.length > 1200 && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''));
@@ -82,7 +84,7 @@ const stats = new Map<string, Stats | null>(); const brs = new Map<string, Buffe
 const stat = (p: string) => { let x = stats.get(p); if (x === undefined) { try { x = statSync(p); if (!x.isFile()) x = null; } catch { x = null; } if (stats.size > 20000) stats.clear(); stats.set(p, x); } return x; };
 const SECURITY = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'permissions-policy': 'camera=(), microphone=(), geolocation=(self)', 'x-frame-options': 'SAMEORIGIN' };
 // a form may post nowhere, unless the city has an email signup: then to that one address
-const CSP = "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'self'; base-uri 'none'; form-action " + (CITY.newsletter ? new URL(CITY.newsletter.action).origin : "'none'");
+const CSP = "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self' data:; connect-src 'self' blob: https://cloudflareinsights.com; frame-ancestors 'self'; base-uri 'none'; form-action " + (CITY.newsletter ? new URL(CITY.newsletter.action).origin : "'none'");
 /** Absolute URLs for link previews need the public address. */
 const PUBLIC_URL = (process.env.PUBLIC_URL ?? '').replace(/\/+$/, '');
 let indexHtml: Buffer | null = null;
@@ -101,7 +103,7 @@ function file(req: IncomingMessage, res: ServerResponse, u: URL) {
   for (const root of city ? [PUB] : [DIST]) for (const enc of ['gzip', ''] as const) {
     const f = join(root, rel), p = enc ? f + '.gz' : f; if (!p.startsWith(root)) continue; const st = stat(p); if (!st) continue;
     const tag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`, versioned = rel.startsWith('assets/') || (city && u.searchParams.has('v'));
-    const head: Record<string, string> = { ...SECURITY, 'content-type': MIME[extname(f)] ?? 'application/octet-stream', etag: tag, 'accept-ranges': 'none', 'cache-control': versioned ? 'public, max-age=31536000, immutable' : rel === 'city/meta.json' || rel === 'city/r/meta.json' || rel === 'city/o/meta.json' || rel === 'city/past/maps.json' || rel === 'city/future/meta.json' || rel === 'city/years/meta.json' || rel === 'city/tours/tours.json' ? 'public, max-age=60, must-revalidate' : 'public, max-age=3600' };
+    const head: Record<string, string> = { ...SECURITY, 'content-type': MIME[extname(f)] ?? 'application/octet-stream', etag: tag, 'accept-ranges': 'none', 'cache-control': versioned ? 'public, max-age=31536000, immutable' : rel === 'city/meta.json' || rel === 'city/r/meta.json' || rel === 'city/o/meta.json' || rel === 'city/past/maps.json' || rel === 'city/future/meta.json' || rel === 'city/years/meta.json' || rel === 'city/tours/tours.json' || rel === 'city/landmarks/manifest.json' ? 'public, max-age=60, must-revalidate' : 'public, max-age=3600' };
     if (req.headers['if-none-match'] === tag) { res.writeHead(304, head).end(); return; }
     if (!enc && /\.(js|css|svg|json|webmanifest)$/.test(f) && st.size < 3e6 && /\bbr\b/.test(String(req.headers['accept-encoding'] ?? ''))) { let b = brs.get(p); if (!b) brs.set(p, (b = brotliCompressSync(readFileSync(p), { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } }))); res.writeHead(200, { ...head, 'content-encoding': 'br', vary: 'accept-encoding', 'content-length': String(b.length) }); res.end(req.method === 'HEAD' ? undefined : b); return; }
     // video needs ranges for Safari
@@ -313,7 +315,11 @@ const server = createServer({ keepAliveTimeout: 65000, headersTimeout: 15000, re
 server.maxConnections = +(process.env.MAX_CONNECTIONS ?? 2000); server.on('clientError', (_e, sock) => { if (sock.writable) sock.end('HTTP/1.1 400 Bad Request\r\nconnection: close\r\n\r\n'); });
 // own the port before polling: a second copy must never query every source twice
 server.on('error', (e) => { console.error('cannot serve:', e); process.exit(1); });
-server.listen(PORT, HOST, () => { console.log(`${CITY.title} server on http://localhost:${PORT}`); startPolling(); });
+server.listen(PORT, HOST, () => {
+  console.log(`${CITY.title} server on http://localhost:${PORT}`);
+  startPolling();
+  void syncLandmarks(tilesDir(), CITY.id, (p) => { stats.delete(p); stats.delete(p + '.gz'); brs.delete(p); });
+});
 
 process.on('unhandledRejection', (e) => console.error('unhandled', e));
 let faults = 0; setInterval(() => { faults = 0; }, 60000).unref();
