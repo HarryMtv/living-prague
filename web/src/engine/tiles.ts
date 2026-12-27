@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { U } from './env.ts';
 import { groundMaterial } from './ground.ts';
 import { buildingMaterial, depthMaterial } from './buildings.ts';
+import { Landmarks } from './landmarks.ts';
 import { waterMaterial, shore } from './water.ts';
 import { decodeHeight, type Sections } from './codec.ts';
 import { lampMaterial, treeDepth, treeGeometry, treeMaterial, treeUniforms } from './trees.ts';
@@ -77,15 +78,24 @@ export class City {
   private mats = { base: groundMaterial('base'), overlay: groundMaterial('overlay'), structure: groundMaterial('structure'), far: groundMaterial('far'), farov: groundMaterial('faroverlay'), bld: buildingMaterial(false), bldFar: buildingMaterial(true), water: waterMaterial('inland'), waterFar: waterMaterial('far'), sea: waterMaterial('sea') };
   private treeGeo = [treeGeometry(1), treeGeometry(0)];
   quality = 1; showTrees = true; farCast = true; frame = 0; /** counts tiles built, so dependants know the city changed */ built = 0; sea!: THREE.Mesh; loadedOnce = false; pending = 0;
+  landmarks = new Landmarks((x, z) => (this.heightData ? this.height(x, z) : 0));
   casters: THREE.Object3D[] = []; /** street lamps, for the water to reflect */ lights: THREE.Object3D[] = [];
   /** bytes of decoded tiles kept on the GPU */
   budget = 260e6;
 
   private workers: Worker[] = []; private jobs = new Map<number, { ok: (d: Decoded) => void; no: (e: unknown) => void }>(); private jid = 0;
   private detWorker: Worker | null = null; private detJobs = new Map<number, (d: any) => void>(); private detId = 0; private detInflight = 0; private detActive = false;
-  private decode(url: string): Promise<Decoded> {
-    if (!this.workers.length) for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); }; this.workers.push(w); }
-    return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href }); });
+  private decode(url: string, kind?: string, cx?: number, cz?: number): Promise<Decoded> {
+    if (!this.workers.length) {
+      const m = this.meta;
+      for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) {
+        const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' });
+        w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); };
+        if (this.heightData && m) w.postMessage({ type: 'height', hg: { data: this.heightData, gx0: m.gx0, gn0: m.gn0, cell: m.cell, gw: m.gw, gh: m.gh } });
+        this.workers.push(w);
+      }
+    }
+    return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href, kind, cx, cz }); });
   }
   private wantDet(t: Tile) {
     if (typeof OffscreenCanvas === 'undefined' || this.quality < 0.4 || !t.baseMesh || t.detState || this.detInflight >= 2) return;
@@ -142,6 +152,9 @@ export class City {
     } catch { /* sea still renders, without depth tint */ }
     const sg = new THREE.PlaneGeometry(260000, 260000, 1, 1); sg.rotateX(-Math.PI / 2); { const a = sg.getAttribute('position'), q = new Float32Array(a.count * 4); for (let i = 0; i < a.count; i++) q.set([a.getX(i), a.getY(i), a.getZ(i), 0], i * 4); sg.setAttribute('pos4', new THREE.BufferAttribute(q, 4)); }
     this.sea = new THREE.Mesh(sg, this.mats.sea); this.sea.frustumCulled = false; this.sea.renderOrder = 9; /* after the land, so hidden water costs nothing */ this.group.add(this.sea);
+    this.group.add(this.landmarks.group);
+    this.landmarks.onChange = () => { this.built++; };
+    await this.landmarks.init(this.version);
   }
   height(x: number, z: number): number {
     const m = this.meta, fx = Math.min(Math.max((x - m.gx0) / m.cell, 0), m.gw - 1.001), fn = Math.min(Math.max((-z - m.gn0) / m.cell, 0), m.gh - 1.001), i = fx | 0, j = fn | 0, a = fx - i, b = fn - j, H = this.heightData, o = j * m.gw + i;
@@ -174,6 +187,7 @@ export class City {
       if (s.wp) { const o = new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.waterFar); masked(o, 'gmask'); add(o, 4); }
       if (s.op) { const o = new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.farov); masked(o, 'gmask'); add(o, 1); }
     } else if (t.kind === 'b' || t.kind === 'm') {
+      this.landmarks.cutoutTile(t.cx, t.cz, s.p, s.i, t.kind === 'b' ? s.info : undefined, t.kind === 'b' ? head.names : undefined);
       const o = new THREE.Mesh(geom(s.p, s.a, s.i, R + 200), this.mats.bld); add(o, 7, true); if (t.kind === 'b') { t.info = s.info.slice(); t.names = head.names; } (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t);
     } else if (t.kind === 'l') { const o = new THREE.Mesh(geom(s.p, s.a, s.i, R), this.mats.bldFar); masked(o, 'bmask'); add(o, 7, true); (t as any).bmesh = o; (t as any).dated = false; if (this.yearOn) void this.dated(t); }
     else if (t.kind === 't') {
@@ -200,7 +214,7 @@ export class City {
       const t = this.queue.shift()!;
       if (this.frame - t.used > 90) { t.state = 0; continue; }
       this.inflight++;
-      this.decode(`/city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.version}`)
+      this.decode(`/city/${t.kind}/${t.tx}_${t.ty}.bin?v=${this.version}`, t.kind, t.cx, t.cz)
         .then((d) => this.ready.push(() => { this.build(t, d); t.state = 2; this.built++; }))
         .catch(() => { t.fails++; setTimeout(() => { t.state = 0; }, Math.min(30000, 1000 * 2 ** t.fails)); })
         .finally(() => { this.inflight--; });
@@ -252,6 +266,7 @@ export class City {
     // Distant terrain and skyline are small. Once the first view is in, fetch all of it so no flight ever outruns the ground.
     if (this.loadedOnce && q >= 0.7 && this.queue.length === 0 && this.inflight < 3) for (const kind of ['f', 'l'] as const) { let n = 0; for (const { tx, ty } of this.farList[kind]) { const t = this.get(kind, tx, ty)!; if (t.state === 0 && n++ < 2) this.want(t, 9e5); else if (t.state !== 0) t.used = this.frame; } }
     this.waterInView = water || this.seaInView(cam);
+    this.landmarks.update(cam, frustum, this.casters);
     // Stream high-res near raster `det` textures for the 4 closest ground tiles when zoomed in
     if (this.detActive) {
       const nearG: [number, Tile][] = [];

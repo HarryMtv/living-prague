@@ -1,15 +1,18 @@
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
+import { getFacadeAtlas } from './facade.ts';
 
 const VERT = COMMON_VERT + /* glsl */ `
-attribute vec4 pos4; attribute vec4 attr; attribute vec4 yr4; uniform float uYear; varying vec3 vW; varying vec3 vP; varying vec3 vRel; varying float vH; varying vec4 vA; varying vec2 vL;
+attribute vec4 pos4; attribute vec4 attr; attribute vec4 yr4; uniform float uYear; uniform sampler2D uHeight; uniform vec4 uHeightBox; varying vec3 vW; varying vec3 vP; varying vec3 vRel; varying float vH; varying vec4 vA; varying vec2 vL;
 // yr4 holds the year a building was built, low byte then high; a tile without it reads as zero, which always shows
-void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vRel=w.xyz-cameraPosition; vP=pos4.xyz*2047.9375; vL=vP.xz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5); gl_Position=projectionMatrix*viewMatrix*w;
+void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); float vh=pos4.w*4095.875;
+  if(vh<0.05){ float gh=texture2D(uHeight,(w.xz-uHeightBox.xy)/uHeightBox.zw).r; float drop=max(0.,w.y-(gh-2.5)); w.y-=drop; vh-=drop; }
+  vW=w.xyz; vRel=w.xyz-cameraPosition; vP=pos4.xyz*2047.9375; vL=vP.xz; vH=vh; vA=floor(attr*255.+.5); gl_Position=projectionMatrix*viewMatrix*w;
   if(floor(yr4.x*255.+.5)+floor(yr4.y*255.+.5)*256.>uYear) gl_Position=vec4(2.,2.,2.,1.); }`;
 
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
 const FRAG = COMMON_FRAG + /* glsl */ `
-varying vec3 vW; varying vec3 vP; varying vec3 vRel; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo;
+varying vec3 vW; varying vec3 vP; varying vec3 vRel; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo; uniform sampler2D uFacade;
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d,float r){return r<.25?a:r<.5?b:r<.75?c:d;}
 void main(){
   REFLCLIP
@@ -73,44 +76,29 @@ void main(){
     }
     float win=0., lum=0., id=0.; float top=step(v,H-.5);
     if(wf>.01&&v>0.){
-      float fu=u/ww, fv=v/fh; vec2 ce=floor(vec2(fu,fv)); vec2 fr=fract(vec2(fu,fv))-.5; float ax=px/ww, ay=px/fh; float lod=smoothstep(.95,.34,max(ax,ay*.8)), lodF=smoothstep(1.25,.5,ay);
-      float wx=smoothstep(wf*.5+ax*.5,wf*.5-ax*.5,abs(fr.x)), wy=smoothstep(wfh*.5+ay*.5,wfh*.5-ay*.5,abs(fr.y-.04)); if(st==5&&r2<.4) wx=1.; if(st==4&&r2>.6) wx=1.;
-      ${'' /* too far to resolve windows, a facade still shows its floors as bands of glazing */}
-      win=mix(mix(wf*wfh*.92,wy*wf*.96,lodF),wx*wy,lod)*top; id=h21(ce+vec2(r*311.,r2*97.));
+      float fu=u/ww, fv=v/fh; vec2 ce=floor(vec2(fu,fv)); vec2 fuv=fract(vec2(fu,fv)); vec2 fr=fuv-.5; float ax=px/ww, ay=px/fh; float lod=smoothstep(.95,.34,max(ax,ay*.8)), lodF=smoothstep(1.25,.5,ay);
+      ${'' /* sample pre-baked Prague architectural facade atlas (mipmapped, zero aliasing) */}
+      int fIdx=st==0?0:st==1?1:st==2?2:st==3?3:st==4?4:st==5?5:st==6?6:st==7?7:(r2<.5?4:5);
+      vec2 tileOrig=vec2(float(fIdx-4*(fIdx/4))*.25,float(fIdx/4)*.5);
+      vec2 padUv=clamp(vec2(fuv.x,1.-fuv.y),vec2(.015),vec2(.985));
+      vec2 faGradX=dFdx(vec2(fu,-fv))*vec2(.25,.5), faGradY=dFdy(vec2(fu,-fv))*vec2(.25,.5);
+      vec4 fa=textureGrad(uFacade,tileOrig+padUv*vec2(.25,.5),faGradX,faGradY);
+      float farWx=smoothstep(wf*.5+ax*.5,wf*.5-ax*.5,abs(fr.x)), farWy=smoothstep(wfh*.5+ay*.5,wfh*.5-ay*.5,abs(fr.y-.04));
+      if(st==5&&r2<.4) farWx=1.; if(st==4&&r2>.6) farWx=1.;
+      float atlasWin=fa.g;
+      ${'' /* smooth transition: far -> floor bands, mid/near -> mipmapped architectural facade atlas */}
+      win=mix(mix(wf*wfh*.92,farWy*wf*.96,lodF),atlasWin,lod)*top;
+      id=h21(ce+vec2(r*311.,r2*97.));
+      ${'' /* apply subtle atlas wall shading, light architectural trim/mullions & window reveal AO */}
+      float wallShade=mix(1.,fa.r/.886,lod*top*.85);
+      alb*=wallShade*mix(1.,fa.a,lod*top*.55);
+      vec3 fCol=mix(vec3(.86,.84,.80),vec3(.32,.31,.30),step(.72,r2));
+      alb=mix(alb,fCol,fa.b*lod*top*.72);
       vec3 gl=mix(vec3(.13,.15,.17),vec3(.26,.31,.35),r3);
-      ${'' /* subtle blind/interior depth gradient inside the pane */}
       float blind=smoothstep(-.15,.22,fr.y-.04)*step(.42,fract(id*11.3));
       vec3 paneCol=mix(gl,gl*1.35+vec3(.08,.07,.06),blind*.45*lod);
-      alb=mix(alb,mix(paneCol,wall*.55,glass*.35),win*(.88));
-      ${'' /* close-up window mullions, frames, deep reveals, sills & lintels */}
-      float det=smoothstep(.45,.08,px)*lod*top, mulMask=0.;
-      if(det>.001&&st!=5){
-        float dy=fr.y-.04;
-        ${'' /* outer frame & cross-mullions inside the glass */}
-        float frameX=smoothstep(wf*.5-.055,wf*.5-.025,abs(fr.x));
-        float frameY=smoothstep(wfh*.5-.055,wfh*.5-.025,abs(dy));
-        float mulV=1.-smoothstep(.018,.038,abs(fr.x));
-        float mulH=1.-smoothstep(.018,.038,abs(dy-.05));
-        float mul=max(max(frameX,frameY),max(mulV,mulH))*win;
-        mulMask=mul*det;
-        vec3 fCol=mix(vec3(.82,.80,.76),vec3(.28,.27,.26),step(.65,r2));
-        alb=mix(alb,fCol,mul*.78*det);
-        ${'' /* inner top reveal shadow */}
-        float rev=smoothstep(wfh*.5-.10,wfh*.5-.01,dy)*win;
-        alb*=1.-.32*rev*det;
-        ${'' /* projecting stone sill below & lintel above */}
-        float inW=smoothstep(wf*.5+.09,wf*.5+.02,abs(fr.x));
-        float sill=inW*(1.-smoothstep(.015,.045,abs(dy+wfh*.5+.035)));
-        float sillSh=inW*(1.-smoothstep(.0,.055,abs(dy+wfh*.5+.075)));
-        alb=mix(alb,wall*1.18+vec3(.04),sill*.75*det);
-        alb*=1.-.22*sillSh*det;
-        if(st==1||st==2||st==3||st==7){
-          float lint=inW*(1.-smoothstep(.018,.05,abs(dy-wfh*.5-.045)));
-          alb=mix(alb,wall*1.12+vec3(.03),lint*.65*det);
-        }
-      } else if(st!=5&&px<.45&&lod>.5){
-        alb*=1.-.18*smoothstep(wf*.5+.06,wf*.5,abs(fr.x))*smoothstep(wfh*.5+.02,wfh*.5+.10,-(fr.y-.04)+.02)*(1.-win);
-      }
+      alb=mix(alb,mix(paneCol,wall*.55,glass*.35),win*.90);
+      float mulMask=fa.b*lod*top;
       ${'' /* who is awake: homes peak in the evening, offices in the day with a sparse late floor */}
       float hr=uHour, home=smoothstep(16.,19.5,hr)*(1.-smoothstep(21.8,25.,hr))+(1.-smoothstep(0.,1.2,hr))*.28+smoothstep(5.2,7.,hr)*(1.-smoothstep(7.5,9.5,hr))*.6, off=smoothstep(6.,8.5,hr)*(1.-smoothstep(17.5,21.5,hr))+.11;
       bool office=H>42.||st==5||st==4||st==7||st==6; float occ=office?off*.56+.06:home*.42+.03; if(st==6) occ*=.35; if(st==3) occ*=.8;
@@ -146,11 +134,13 @@ void main(){
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
 }`;
 export function buildingMaterial(far: boolean) {
-  return new THREE.ShaderMaterial({ uniforms: { ...U, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
+  return new THREE.ShaderMaterial({ uniforms: { ...U, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFacade: { value: getFacadeAtlas() } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
 }
 
 /** Depth-only material used by the shadow pass for static meshes. */
 export const depthMaterial = new THREE.ShaderMaterial({
-  uniforms: { uYear: U.uYear }, vertexShader: 'attribute vec4 pos4; attribute vec4 yr4; uniform float uYear; void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(pos4.xyz,1.); if(floor(yr4.x*255.+.5)+floor(yr4.y*255.+.5)*256.>uYear) gl_Position=vec4(2.,2.,2.,1.); }', fragmentShader: 'void main(){}', side: THREE.DoubleSide, colorWrite: false,
+  uniforms: { uYear: U.uYear, uHeight: U.uHeight, uHeightBox: U.uHeightBox },
+  vertexShader: 'attribute vec4 pos4; attribute vec4 yr4; uniform float uYear; uniform sampler2D uHeight; uniform vec4 uHeightBox; void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); if(pos4.w*4095.875<0.05){ float gh=texture2D(uHeight,(w.xz-uHeightBox.xy)/uHeightBox.zw).r; w.y=min(w.y,gh-2.5); } gl_Position=projectionMatrix*viewMatrix*w; if(floor(yr4.x*255.+.5)+floor(yr4.y*255.+.5)*256.>uYear) gl_Position=vec4(2.,2.,2.,1.); }',
+  fragmentShader: 'void main(){}', side: THREE.DoubleSide, colorWrite: false,
   polygonOffset: true, polygonOffsetFactor: 1.6, polygonOffsetUnits: 2,
 });
