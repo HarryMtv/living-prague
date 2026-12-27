@@ -45,7 +45,7 @@ export class App {
     const btn = (id: string, icon: string, label: string, fn?: () => void) => h('button', { class: 'ib', id: 'b-' + id, title: tr(label), 'aria-label': tr(label), onclick: fn ?? (() => this.toggle(id)) }, svg(icon));
     this.langBtn = h('button', { class: 'ib', id: 'b-lang', style: 'font:600 11px var(--sans);letter-spacing:.04em', title: getLang() === 'cs' ? 'Switch to English' : 'Přepnout do češtiny', 'aria-label': tr('Language'), onclick: () => setLang(getLang() === 'cs' ? 'en' : 'cs') }, getLang() === 'cs' ? 'EN' : 'CS');
     this.root.append(h('header', { class: 'mast' }, this.titleEl, this.byline(), h('p', {}, this.clockEl, this.dateEl), h('p', {}, this.wxEl)),
-      h('nav', { class: 'rail', 'aria-label': tr('Tools') }, btn('search', I.search, 'Search  /'), btn('layers', I.layers, 'Layers  L'), btn('places', I.places, 'Places & saved views  P'), btn('camera', I.camera, 'Camera & controls  F / G'), btn('time', I.moon, 'Time of day & playback  T'), btn('ambient', I.film, 'Ambient mode  M', () => this.setAmbient(!this.ambient)), hooks.walk?.nav.supported ? btn('locate', I.follow, 'Show where I am', () => void hooks.walk!.nav.show()) : null, this.langBtn, btn('settings', I.cog, 'Settings'), btn('about', I.info, 'About  ?')),
+      h('nav', { class: 'rail', 'aria-label': tr('Tools') }, btn('search', I.search, 'Search  /'), btn('layers', I.layers, 'Layers  L'), btn('places', I.places, 'Places & saved views  P'), btn('camera', I.camera, 'Camera & controls (beta)  F / G'), btn('time', I.moon, 'Time of day & playback  T'), btn('ambient', I.film, 'Ambient mode  M', () => this.setAmbient(!this.ambient)), hooks.walk?.nav.supported ? btn('locate', I.follow, 'Show where I am', () => void hooks.walk!.nav.show()) : null, this.langBtn, btn('settings', I.cog, 'Settings'), btn('about', I.info, 'About  ?')),
       h('section', { class: 'feedbox', 'aria-label': tr('City activity') }, h('button', { class: 'feedhead', 'aria-expanded': String(this.feedOpen), onclick: (e: Event) => { this.feedOpen = !this.feedOpen; put('feed', this.feedOpen); (e.currentTarget as HTMLElement).setAttribute('aria-expanded', String(this.feedOpen)); this.feedEl.hidden = !this.feedOpen; } }, this.feedTitleEl, h('i')), this.feedEl), this.drawer, this.panel, this.bar, this.camHint, this.status, this.toast);
     en.rig.onNavMode = (m) => {
       document.body.classList.toggle('freecam', m !== 'orbit');
@@ -71,7 +71,7 @@ export class App {
     this.status.title = tr('Data sources');
     this.langBtn.textContent = getLang() === 'cs' ? 'EN' : 'CS';
     this.langBtn.title = getLang() === 'cs' ? 'Switch to English' : 'Přepnout do češtiny';
-    for (const [id, lbl] of [['search', 'Search  /'], ['layers', 'Layers  L'], ['places', 'Places & saved views  P'], ['camera', 'Camera & controls  F / G'], ['time', 'Time of day & playback  T'], ['ambient', 'Ambient mode  M'], ['locate', 'Show where I am'], ['settings', 'Settings'], ['about', 'About  ?']] as const) {
+    for (const [id, lbl] of [['search', 'Search  /'], ['layers', 'Layers  L'], ['places', 'Places & saved views  P'], ['camera', 'Camera & controls (beta)  F / G'], ['time', 'Time of day & playback  T'], ['ambient', 'Ambient mode  M'], ['locate', 'Show where I am'], ['settings', 'Settings'], ['about', 'About  ?']] as const) {
       const b = document.getElementById('b-' + id); if (b) { b.title = tr(lbl); b.setAttribute('aria-label', tr(lbl)); }
     }
     this.feedKey = ''; this.lastPanel = '';
@@ -238,7 +238,7 @@ export class App {
     const rangeRow = (label: string, min: number, max: number, step: number, val: number, out: HTMLElement, fn: (v: number) => void) =>
       h('div', { class: 'camrow' }, h('div', { class: 'camlbl' }, h('span', {}, label), out), h('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(val), 'aria-label': label, oninput: (e: Event) => fn(+(e.target as HTMLInputElement).value) }));
     this.drawer.replaceChildren(
-      h('div', { class: 'dh' }, h('h2', {}, tr('Camera & controls'))),
+      h('div', { class: 'dh' }, h('h2', {}, tr('Camera & controls (beta)'))),
       h('div', { class: 'dh' }, h('h2', {}, tr('Camera mode'))),
       h('div', { class: 'chips' }, ...([['orbit', 'Orbit'], ['fly', 'Fly'], ['walk', 'Walk']] as const).map(([id, lbl]) =>
         h('button', { class: m === id ? 'on' : '', onclick: () => this.setCamMode(id) }, tr(lbl) + (id === 'fly' ? ' (F)' : id === 'walk' ? ' (G)' : '')))),

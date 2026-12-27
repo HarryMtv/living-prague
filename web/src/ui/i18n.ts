@@ -300,8 +300,8 @@ const CS: Record<string, string> = {
   'to go': 'zbývá',
 
   // Free camera & controls mode
-  'Camera & controls  F / G': 'Kamera a ovládání  F / G',
-  'Camera & controls': 'Kamera a ovládání',
+  'Camera & controls (beta)  F / G': 'Kamera a ovládání (beta)  F / G',
+  'Camera & controls (beta)': 'Kamera a ovládání (beta)',
   'Camera mode': 'Režim kamery',
   'Orbit': 'Orbita',
   'Fly': 'Let',
