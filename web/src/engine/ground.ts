@@ -102,7 +102,7 @@ void main(){
         vec3 lc=mix(vec3(1.,.62,.30),vec3(1.,.83,.60),smoothstep(.35,.65,noise(vW.xz*.0006+.37)));
         emit+=lc*mix(q,.24,smoothstep(1.,6.,px))*.82*uLamps*.8*(alb+.12)*roadW;
       }
-      emit+=vec3(1.,.75,.5)*alb*uLamps*(.10*paveW+.045*yardW);
+      emit+=vec3(1.,.75,.5)*alb*uLamps*(.055*paveW);
     }
     c+=emit;
     if(uXray>.01) c=mix(c,c*.32+vec3(.012,.018,.026),uXray);
