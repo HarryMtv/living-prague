@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "verify:scene": "node tools/dev/verify-scene.mjs",
+    "fetch:landmarks": "tsx tools/fetch-landmarks.ts",
     "probe": "tsx server/src/probe.ts",
     "registry": "tsx tools/registry-report.ts",
     "bake": "sh tools/bake.sh",

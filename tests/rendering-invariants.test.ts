@@ -42,6 +42,16 @@ describe('rendering & engine invariants', () => {
     expect(src).toContain('textureGrad(uFacade');
   });
 
+  it('tracked cities/prague/landmarks.json has valid sourceUrls for automatic production download', () => {
+    const src = JSON.parse(fs.readFileSync(path.join(ROOT, 'cities/prague/landmarks.json'), 'utf8'));
+    expect(Array.isArray(src.landmarks)).toBe(true);
+    expect(src.landmarks.length).toBeGreaterThanOrEqual(10);
+    for (const lm of src.landmarks) {
+      expect(typeof lm.file).toBe('string');
+      expect(lm.sourceUrl).toMatch(/^https:\/\/.+\.glb$/);
+    }
+  });
+
   it('all manifest.json GLB landmarks exist, are valid glTF 2.0, and do not clip unrelated neighbors', () => {
     const manifestPath = path.join(ROOT, 'web/public/city/landmarks/manifest.json');
     if (!fs.existsSync(manifestPath)) return;
