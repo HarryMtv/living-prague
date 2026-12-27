@@ -31,7 +31,7 @@ export class Engine {
   constructor(public canvas: HTMLCanvasElement, allowSoftware = false) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false }); this.r.autoClear = false; this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.toneMapping = THREE.NoToneMapping; this.r.info.autoReset = false; this.r.sortObjects = true;
     const gl = this.r.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'); this.gpu = String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? ''); if (guessTier(this.gpu) === 'software' && !allowSoftware) { this.r.dispose(); throw new SoftwareOnly(this.gpu); }
-    this.post = new Post(this.r); U.uNoise.value = makeNoise(); this.rig = new CameraRig(canvas, (ray, o) => this.city.ground(ray, o), (x, z) => (this.city.heightData ? this.city.height(x, z) : 5)); this.scene.add(this.city.group); this.scene.matrixAutoUpdate = false;
+    this.post = new Post(this.r); U.uNoise.value = makeNoise(); this.rig = new CameraRig(canvas, (ray, o) => this.city.ground(ray, o), (x, z) => (this.city.heightData ? this.city.height(x, z) : 5)); this.rig.collide = (x, z, y, r) => this.city.collideWalk(x, z, y, r); this.rig.findStreet = (x, z) => this.city.findFreeStreet(x, z); this.scene.add(this.city.group); this.scene.matrixAutoUpdate = false;
     const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { ...U, ip: { value: new THREE.Matrix4() } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec3 vD; uniform mat4 ip; void main(){ vec4 a=ip*vec4(position.xy,1.,1.); vD=a.xyz/a.w-cameraPosition; gl_Position=vec4(position.xy,1.,1.); }', fragmentShader: `precision highp float; varying vec3 vD; uniform vec3 uHorizon,uZenith,uFogCol,uSunDir,uSunCol,uMoonDir; uniform float uNight,uMoon,uCloud; float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);} void main(){ vec3 d=normalize(vD); vec3 c=mix(uFogCol,mix(uHorizon,uZenith,1.-exp(-max(d.y,0.)*4.)),smoothstep(-.02,.10,d.y)); float s=max(dot(d,uSunDir),0.); c+=uSunCol*(pow(s,1800.)*8.+pow(s,24.)*.12)*(1.-uCloud*.8); vec3 q=floor(d*420.); float st=step(.9975,h(q)); c+=st*uNight*(1.-uCloud)*.5*smoothstep(0.,.2,d.y); c+=vec3(.8,.85,1.)*smoothstep(.99985,.9999,dot(d,uMoonDir))*uNight*2.*uMoon; gl_FragColor=vec4(c,1.); }` }));
     bg.frustumCulled = false; bg.renderOrder = -100; bg.onBeforeRender = (_r, _s, cam) => { (bg.material as THREE.ShaderMaterial).uniforms.ip.value.multiplyMatrices(cam.matrixWorld, (cam as THREE.PerspectiveCamera).projectionMatrixInverse); }; this.scene.add(bg);
     addEventListener('resize', () => this.resize()); new ResizeObserver(() => this.resize()).observe(canvas.parentElement!);
@@ -58,8 +58,12 @@ export class Engine {
   /** One line for the settings panel and bug reports. */
   diag() { return `${this.gpu.replace(/^ANGLE \((.*)\)$/, '$1').replace(/ \(0x[0-9A-Fa-f]+\)/g, '').replace(/Direct3D11 vs_\S+ ps_\S+,?\s*/, 'D3D11 ').slice(0, 90)} · ${this.tier}${this.auto ? ' (auto)' : ''}${this.shed ? ` · shed ${this.shed}` : ''} · ${this.post.w}×${this.post.h} → ${this.post.ow}×${this.post.oh} · ${Math.round(this.fps)} fps`; }
   /** metres per CSS pixel at the focus */
-  get mpp() { return (this.rig.pose.dist * 2 * Math.tan((this.rig.cam.fov * Math.PI) / 360)) / this.canvas.clientHeight; }
-  sDirty = true; private sKey = ''; private sAge = 0; private rTick = 0; private lastDist = 0; private zooming = false;
+  get mpp() {
+    const h = Math.max(1, this.canvas.clientHeight);
+    if (this.rig.navMode !== 'orbit') return Math.max(0.08, (Math.max(45, this.rig.altitude) * 2 * Math.tan((this.rig.cam.fov * Math.PI) / 360)) / h);
+    return (this.rig.pose.dist * 2 * Math.tan((this.rig.cam.fov * Math.PI) / 360)) / h;
+  }
+  sDirty = true; private sKey = ''; private sAge = 0; private rTick = 0; private lastDist = 0; private lastFov = 20; private zooming = false;
   private shadow() {
     const p = this.rig.pose, farCut = this.shed >= 3 ? 9000 : this.shed >= 2 ? 12000 : Infinity;
     this.zooming = Math.abs(p.dist - this.lastDist) > p.dist * 0.004; this.lastDist = p.dist;
@@ -70,7 +74,7 @@ export class Engine {
     if (key === this.sKey && !this.sDirty && ++this.sAge < 24) return;
     if ((this.zooming || this.shed >= 1) && this.sKey && !this.sDirty && ++this.sAge < (this.zooming ? 6 : 4)) return;
     this.sKey = key; this.sDirty = false; this.sAge = 0;
-    const R = Math.min(Math.max(420, p.dist * 0.44), 14000) * Math.max(1, this.rig.cam.aspect * 0.62), c = this.sCam, f = this.rig.focus;
+    const R = (this.rig.navMode !== 'orbit' ? Math.min(Math.max(240, this.rig.altitude * 3.2 + 180), 4000) : Math.min(Math.max(420, p.dist * 0.44), 14000)) * Math.max(1, this.rig.cam.aspect * 0.62), c = this.sCam, f = this.rig.focus;
     // bias coverage away from the camera, where a tilted view sees more ground
     const a = (p.az * Math.PI) / 180, k = Math.cos((p.tilt * Math.PI) / 180) * R * 0.3, cx = f.x + Math.sin(a) * k, cz = f.z - Math.cos(a) * k; c.left = c.bottom = -R; c.right = c.top = R; c.near = 10; c.far = R * 6 + 4000; c.position.set(cx + L.x * (R * 3 + 1000), L.y * (R * 3 + 1000), cz + L.z * (R * 3 + 1000)); c.up.set(0, 1, 0); c.lookAt(cx, 0, cz); c.updateMatrixWorld(true); c.updateProjectionMatrix();
     const tx = (2 * R) / this.sRT.width, o = this._v0.set(0, 0, 0).applyMatrix4(c.matrixWorldInverse), dx = o.x - Math.round(o.x / tx) * tx, dy = o.y - Math.round(o.y / tx) * tx, right = this._v1.setFromMatrixColumn(c.matrixWorld, 0), up = this._v2.setFromMatrixColumn(c.matrixWorld, 1); c.position.addScaledVector(right, dx).addScaledVector(up, dy); c.updateMatrixWorld(true); U.uShadowMat.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); U.uShadowWorld.value = tx;
@@ -91,7 +95,7 @@ export class Engine {
     const col = this.r.getClearColor(this._col), al = this.r.getClearAlpha(); this.r.setClearColor(0x000000, 0); U.uRefl.value = 1; this.drawList(list, rc, this.post.refl, false); U.uRefl.value = 0; this.r.setClearColor(col, al);
   }
   /** Advance and draw one frame. `manual` is used by the media recorder for deterministic capture. */
-  frame(dt: number, now: number) { this.time += dt; U.uTime.value = this.time % 3600; this.r.info.reset(); this.rig.update(dt); const cam = this.rig.cam; this.frustum.setFromProjectionMatrix(this._m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); U.uFocusDist.value = this.rig.pose.dist; this.city.update(cam, this.frustum, this.rig.focus); for (const f of this.onFrame) f(dt, now); this.shadow(); this.reflect(); this.post.render(this.scene, cam, { night: this.night, soft: this.soft, dist: this.rig.pose.dist, time: now / 1000, expo: this.exposure, flash: this.flash }); }
+  frame(dt: number, now: number) { this.time += dt; U.uTime.value = this.time % 3600; this.r.info.reset(); this.rig.update(dt); const cam = this.rig.cam; if (Math.abs(cam.fov - this.lastFov) > 0.05) { this.lastFov = cam.fov; U.uPx.value = (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, this.post.h); } this.frustum.setFromProjectionMatrix(this._m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); U.uFocusDist.value = this.rig.pose.dist; this.city.update(cam, this.frustum, this.rig.focus); for (const f of this.onFrame) f(dt, now); this.shadow(); this.reflect(); this.post.render(this.scene, cam, { night: this.night, soft: this.soft, dist: this.rig.pose.dist, time: now / 1000, expo: this.exposure, flash: this.flash }); }
   manual = false;
   start() {
     let last = performance.now(), acc = 0, n = 0; const loop = () => {

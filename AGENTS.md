@@ -53,5 +53,7 @@ npm run build && npm start   # Production server on http://localhost:8787
    Avoid complex escaped quotes inside `node -e "..."` in PowerShell; use parameterized SQL (`?`) or write temporary scripts to the scratch folder.
 6. **Verification before replying:**
    Always run `npm run typecheck` and `npm test` (plus `npm run build` for UI/engine edits, or `npm run probe` for adapter edits) after the final code edit.
-7. **Keep ADRs current:**
+7. **Ground tile sections, near `det` raster & prod HTML cache (see [ADR-006](docs/adr/006-ground-tile-sections-det-raster-and-free-camera.md)):**
+   In `g/*.bin.gz`, `bp` only holds base terrain (`0`) and seawalls (`21`); **all parks, woods, grass, yards, plazas, sidewalks, roads, and rails live in `op`**. Keep `NearestFilter` on `uDetMask` in `tiles.ts`, use `groundMaterial('base')` (not `.clone()`), and remember `server/src/main.ts` caches `dist/index.html` in memory — restart `npm start` after every `npm run build`.
+8. **Keep ADRs current:**
    Whenever you discover a new non-obvious architectural nuance, API quirk, or caching/rendering gotcha, document it in `docs/adr/` and add it to `docs/adr/README.md`.

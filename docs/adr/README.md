@@ -11,6 +11,7 @@ This folder records non-obvious architectural decisions, engine constraints, dat
 | [003](003-prague-3d-geometry-records-and-history.md) | Prague 3D Tiles, Building Cards, Overlays & History | IPR I3S 3D model, Wikipedia `cs:` fallback, `{bbox}` tile relay, Vite dev proxy, `pastmaps` shader, `years` playback guards |
 | [004](004-ui-localization-ambient-and-rendering-gotchas.md) | UI Localization (`EN`/`CS`), Ambient Mode & Weather Radar | `i18n.ts` homonyms, `.ambient` CSS visibility & auto-ambient timer, RainViewer zoom-7 radar choice |
 | [005](005-walking-routes-and-geolocation.md) | Walking Routes, Geolocation & Guidance | `/api/route` provider (OSRM now, own graph later), `permissions-policy: geolocation=(self)`, https-only geolocation, frame-time camera hand-over, `lb.nav.simulate()` |
+| [006](006-ground-tile-sections-det-raster-and-free-camera.md) | Ground Tile Sections, Near `det` Raster, 3D Traffic & Free Camera | `bp` vs `op` material layout (parks/grass are in `op`), `det.worker.ts` + `NearestFilter` mask, `vRel` normal precision, `Traffic3D` lane stitching, `onRoad` collision clearance, underground metro `-8 m`, `index.html` server cache |
 
 ## When to Add a New ADR
 

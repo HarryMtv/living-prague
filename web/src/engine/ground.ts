@@ -19,6 +19,7 @@ void main(){ vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); v
 const FRAG = COMMON_FRAG + /* glsl */ `
 varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
 uniform vec3 uPal[41]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
+uniform float uDetOn; uniform sampler2D uDetTex, uDetMask;
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
 void main(){
   int m=int(vMat+.5);
@@ -26,15 +27,108 @@ void main(){
   REFLCLIP
   if(uMode>1.5&&farMasked(vL,uMaskLo)) discard;
   float px=max(length(dFdx(vW)),length(dFdy(vW)));
-  vec3 alb=uPal[m]; vec3 N=terrainN(vW.xz,2.1); float rough=noise(vW.xz*.011)*.6+noise(vW.xz*.0017)*.4; vec3 emit=vec3(0.); float road=0.;
+  vec3 N=terrainN(vW.xz,2.1); float rough=noise(vW.xz*.011)*.6+noise(vW.xz*.0017)*.4; vec3 emit=vec3(0.); float road=0.;
+  if(uDetOn>.5){
+    ${'' /* near high-res rasterized ground tile (roads, curbs, lanes, tram rails, sidewalks, plazas baked into one seamless texture) */}
+    vec2 duv=clamp((vL+500.)*.001,vec2(.0005),vec2(.9995));
+    vec3 alb=texture2D(uDetTex,duv).rgb;
+    float dm=texture2D(uDetMask,duv).r;
+    bool veg=dm>.14&&dm<.38;
+    bool pave=dm>.38&&dm<.63;
+    bool isRoad=dm>.63&&dm<.88;
+    bool isRail=dm>.88;
+    road=isRoad?1.:isRail?.3:0.;
+    float micro=smoothstep(.85,.08,px);
+    if(veg){
+      float s=noise(vW.xz*.045), s2=noise(vW.xz*.14+2.3);
+      vec3 lush=mix(alb*vec3(.92,1.06,.86),alb*vec3(1.06,1.02,.82),s);
+      vec3 dorm=mix(vec3(.34,.36,.22),vec3(.44,.42,.26),s);
+      alb=mix(lush,dorm,(1.-uGrass)*.55);
+      alb=mix(alb,mix(vec3(.46,.30,.12),vec3(.52,.38,.14),s2),uAutumn*uLeaf*.35);
+      ${'' /* multi-scale grass clumps, meadow patches, and close-up blade speckle + normal bump */}
+      float meso=smoothstep(2.5,.22,px), microG=smoothstep(.75,.06,px);
+      float tuft=noise(vW.xz*.42)*.55+noise(vW.xz*1.25+1.7)*.45;
+      float blade=noise(vW.xz*3.6)*.55+noise(vW.xz*9.5+.8)*.45;
+      alb*=(.84+.30*rough)*mix(1.,.82+.38*tuft,meso)*mix(1.,.80+.42*blade,microG);
+      if(microG>.001){
+        float g1=noise(vW.xz*4.2), g2=noise(vW.xz*4.2+vec2(.08,0.)), g3=noise(vW.xz*4.2+vec2(0.,.08));
+        N=normalize(N+vec3(g1-g2,0.,g1-g3)*3.2*microG);
+      }
+    } else if(pave){
+      float pvVis=smoothstep(.65,.08,px);
+      if(pvVis>.001){
+        vec2 puv=vW.xz*1.65; vec2 cell=floor(puv); vec2 pf=fract(puv);
+        float grout=smoothstep(.04,.11,pf.x)*smoothstep(.04,.11,1.-pf.x)*smoothstep(.04,.11,pf.y)*smoothstep(.04,.11,1.-pf.y);
+        float tone=.93+.13*h21(cell+11.3);
+        float grit=.94+.12*noise(vW.xz*4.5);
+        alb*=mix(1.,tone*grit*mix(.86,1.,grout),pvVis);
+      }
+    } else if(isRoad||isRail){
+      alb*=.95+.09*noise(vW.xz*.021);
+      if(micro>.001){
+        float gr=noise(vW.xz*1.6)*.6+noise(vW.xz*4.9+1.7)*.4;
+        alb*=.93+.14*mix(.5,gr,micro);
+      }
+    } else {
+      ${'' /* courtyards & urban ground: subtle stone/gravel micro-grain so yards never look like flat plastic */}
+      alb*=.94+.12*rough;
+      if(micro>.001){
+        float gr=noise(vW.xz*1.1)*.55+noise(vW.xz*3.4+.9)*.45;
+        alb*=.93+.14*mix(.5,gr,micro);
+      }
+    }
+    float plow=isRoad?.22:pave?.45:1.;
+    float sn=uSnow*plow*smoothstep(.2,.75,N.y)*(.72+.28*smoothstep(.2,.7,rough));
+    if(veg&&sn>.02&&sn<.85){
+      float poke=noise(vW.xz*.85)*.6+noise(vW.xz*3.1+.5)*.4;
+      sn*=smoothstep(.15,.72,poke+.35*sn);
+    }
+    if(sn>.1&&px<.8){
+      float s1=noise(vW.xz*.55), s2=noise(vW.xz*.55+vec2(.12,0.)), s3=noise(vW.xz*.55+vec2(0.,.12));
+      N=normalize(N+vec3(s1-s2,0.,s1-s3)*1.4*sn*smoothstep(.8,.1,px));
+    }
+    alb=mix(alb,vec3(.86,.88,.92),clamp(sn,0.,1.));
+    alb*=1.-.34*uWet*(1.-sn)*(road>.5||!veg?1.:.45);
+    vec3 c=lit(alb,N,vW,1.);
+    if(uWet>.02&&!veg&&sn<.5){ vec3 V=normalize(cameraPosition-vW); vec3 R=reflect(-V,normalize(N+vec3(noise(vW.xz*.09)-.5,0.,noise(vW.zx*.09+.4)-.5)*.05)); float fr=.03+.6*pow(1.-max(V.y,0.),5.); c+=sky(R)*fr*uWet*(isRoad?1.:.35); }
+    if(uLamps>.01){
+      if(isRoad||isRail){
+        float sp=38.; vec2 gp=vW.xz/sp, gi=floor(gp), gf=fract(gp)-.5; float q=0.;
+        for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
+          vec2 cId=gi+vec2(float(i),float(j)); vec2 off=(vec2(h21(cId),h21(cId+19.3))-.5)*.32;
+          vec2 dv=(vec2(float(i),float(j))+off-gf)*sp; q=max(q,exp(-dot(dv,dv)/220.));
+        }
+        vec3 lc=mix(vec3(1.,.62,.30),vec3(1.,.83,.60),smoothstep(.35,.65,noise(vW.xz*.0006+.37)));
+        emit+=lc*mix(q,.24,smoothstep(1.,6.,px))*(isRoad?.82:.45)*uLamps*.8*(alb+.12);
+      } else if(pave) {
+        emit+=vec3(1.,.75,.5)*alb*uLamps*.10;
+      } else if(!veg) {
+        emit+=vec3(1.,.75,.5)*alb*uLamps*.045;
+      }
+    }
+    c+=emit;
+    if(uXray>.01) c=mix(c,c*.32+vec3(.012,.018,.026),uXray);
+    gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
+    return;
+  }
+  vec3 alb=uPal[m];
   bool veg=(m>=1&&m<=6)||m==8||m==18||m==24||m==25;
   if(m==21||m==38||m==20&&abs(normalize(cross(dFdx(vW),dFdy(vW))).y)<.4){ N=normalize(cross(dFdx(vW),dFdy(vW))); if(m==21) alb*=.82+.18*step(.12,fract(vW.y*.8)); }
   if(veg||m==10||m==13){
-    float g=veg?1.:.35; float s=noise(vW.xz*.05);
-    vec3 dorm=mix(vec3(.47,.45,.29),vec3(.40,.41,.27),s); alb=mix(alb,dorm,(1.-uGrass)*.5*g);
+    float g=veg?1.:.35; float s=noise(vW.xz*.045);
+    vec3 dorm=mix(vec3(.34,.36,.22),vec3(.44,.42,.26),s); alb=mix(alb,dorm,(1.-uGrass)*.55*g);
     if(m==2||m==24||m==25) alb=mix(alb,mix(vec3(.44,.25,.09),vec3(.50,.36,.12),s),uAutumn*uLeaf*.4);
-    alb*=.86+.26*rough; if(m==4&&px<2.) alb*=.97+.06*step(.5,fract(dot(vW.xz,vec2(.7,.7))*.1));
-    if(veg&&px<.5){ float gr=noise(vW.xz*1.6)*noise(vW.xz*3.7+.3); alb*=.92+.16*gr*smoothstep(.5,.08,px); }
+    alb*=.84+.30*rough; if(m==4&&px<2.) alb*=.97+.06*step(.5,fract(dot(vW.xz,vec2(.7,.7))*.1));
+    if(veg){
+      float meso=smoothstep(2.5,.22,px), microG=smoothstep(.75,.06,px);
+      float tuft=noise(vW.xz*.42)*.55+noise(vW.xz*1.25+1.7)*.45;
+      float blade=noise(vW.xz*3.6)*.55+noise(vW.xz*9.5+.8)*.45;
+      alb*=mix(1.,.82+.38*tuft,meso)*mix(1.,.80+.42*blade,microG);
+      if(microG>.001){
+        float g1=noise(vW.xz*4.2), g2=noise(vW.xz*4.2+vec2(.08,0.)), g3=noise(vW.xz*4.2+vec2(0.,.08));
+        N=normalize(N+vec3(g1-g2,0.,g1-g3)*3.2*microG);
+      }
+    }
   } else if(m==0||m==11||m==12||m==15||m==16) alb*=.93+.13*rough;
   if(m==17||m==27||m==28||m==40){
     ${'' /* close-up paving tiles / Prague mosaic cobbles on plazas, sidewalks, footpaths */}
@@ -81,7 +175,17 @@ void main(){
     else if(m==34){ alb=mix(alb,vec3(.8,.62,.15),band(d,0.,.18,aa)*.8*smoothstep(2.5,.5,px)); float el=step(.9,fract(vAlong/30.))*step(.93,ax); emit+=vec3(.15,.35,1.)*el*uLamps*3.; }
     if(m==39) alb=mix(vec3(.52,.36,.31),vec3(.45),.35);
   }
-  if(m==35){ road=.3; float vis=smoothstep(1.4,.3,px); float tie=step(.55,fract(vAlong/1.6)); float ra=band(abs(vAcross*1.5),.72,.06,px*.6); alb=mix(mix(alb,vec3(.50,.46,.40),.5),mix(vec3(.52,.47,.41)*(.75+.35*tie),vec3(.40,.38,.37),ra),vis); }
+  if(m==35){
+    road=.3; float vis=smoothstep(1.4,.3,px);
+    float ra=band(abs(vAcross*1.5),.72,.06,px*.6);
+    if(vInfo>.5){
+      ${'' /* urban tramway: embedded cobblestone/asphalt with twin steel rails, no ladder ties */}
+      alb=mix(vec3(.50,.48,.45),vec3(.24,.23,.22),ra*vis);
+    } else {
+      float tie=step(.55,fract(vAlong/1.6));
+      alb=mix(mix(alb,vec3(.50,.46,.40),.5),mix(vec3(.52,.47,.41)*(.82+.22*tie),vec3(.32,.30,.29),ra),vis);
+    }
+  }
   ${'' /* winter */}
   float plow=road>.5?mix(.55,.12,smoothstep(28.5,31.5,float(m))):1.; float sn=uSnow*plow*smoothstep(.2,.75,N.y)*(.72+.28*smoothstep(.2,.7,rough)); if(m==26||m==37) sn*=.15;
   alb=mix(alb,vec3(.86,.88,.92),clamp(sn,0.,1.)); alb*=1.-.34*uWet*(1.-sn)*(road>.5||!veg?1.:.45);
@@ -172,7 +276,7 @@ void main(){
 export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay') {
   const far = mode.startsWith('far'), ov = mode === 'overlay' || mode === 'faroverlay';
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...U, uPal: { value: col }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() } },
+    uniforms: { ...U, uPal: { value: col }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() }, uDetOn: { value: 0 }, uDetTex: { value: null }, uDetMask: { value: null } },
     vertexShader: VERT, fragmentShader: FRAG, side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
   });
   if (ov) { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -1.5; m.polygonOffsetUnits = -6; }

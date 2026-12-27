@@ -11,7 +11,8 @@ export interface CityMeta {
   tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]>; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number };
-interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; roads?: Float32Array; bytes: number; wantT: number; fails: number }
+interface DetLayer { tex: THREE.Texture; mask: THREE.DataTexture; mat: THREE.ShaderMaterial }
+interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; roads?: Float32Array; baseMesh?: THREE.Mesh; ovMesh?: THREE.Mesh; detState?: 0 | 1 | 2; det?: DetLayer; bytes: number; wantT: number; fails: number }
 
 /** Extract traffic-bearing road segments from a ground tile's ribbon geometry before GPU upload frees the arrays.
  *  Layout (13 floats/seg): [ax, ay, az, bx, by, bz, s0, s1, rx, rz, mat, info, w] */
@@ -81,9 +82,48 @@ export class City {
   budget = 260e6;
 
   private workers: Worker[] = []; private jobs = new Map<number, { ok: (d: Decoded) => void; no: (e: unknown) => void }>(); private jid = 0;
+  private detWorker: Worker | null = null; private detJobs = new Map<number, (d: any) => void>(); private detId = 0; private detInflight = 0; private detActive = false;
   private decode(url: string): Promise<Decoded> {
     if (!this.workers.length) for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 1)); i++) { const w = new Worker(new URL('./tile.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = (e) => { const j = this.jobs.get(e.data.id); this.jobs.delete(e.data.id); if (e.data.error) j?.no(e.data.error); else j?.ok(e.data); }; this.workers.push(w); }
     return new Promise((ok, no) => { const id = ++this.jid; this.jobs.set(id, { ok, no }); this.workers[id % this.workers.length].postMessage({ id, url: new URL(url, location.href).href }); });
+  }
+  private wantDet(t: Tile) {
+    if (typeof OffscreenCanvas === 'undefined' || this.quality < 0.4 || !t.baseMesh || t.detState || this.detInflight >= 2) return;
+    if (!this.detWorker) {
+      this.detWorker = new Worker(new URL('./det.worker.ts', import.meta.url), { type: 'module' });
+      this.detWorker.onmessage = (e) => { const fn = this.detJobs.get(e.data.id); this.detJobs.delete(e.data.id); fn?.(e.data); };
+    }
+    t.detState = 1; this.detInflight++;
+    const id = ++this.detId, size = this.quality >= 0.9 ? 2048 : 1024;
+    this.detJobs.set(id, (d) => {
+      this.detInflight--;
+      if (d.error || t.state !== 2 || !t.baseMesh) {
+        d.bitmap?.close?.();
+        if (t.detState === 1) t.detState = 0;
+        return;
+      }
+      const tex = new THREE.Texture(d.bitmap);
+      tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.anisotropy = 8; tex.needsUpdate = true;
+      const mask = new THREE.DataTexture(d.mask, d.maskSize, d.maskSize, THREE.RedFormat);
+      mask.flipY = false; mask.minFilter = THREE.NearestFilter; mask.magFilter = THREE.NearestFilter; mask.needsUpdate = true;
+      const mat = groundMaterial('base');
+      mat.uniforms.uDetOn.value = 1;
+      mat.uniforms.uDetTex.value = tex;
+      mat.uniforms.uDetMask.value = mask;
+      t.det = { tex, mask, mat }; t.detState = 2;
+      t.baseMesh.material = mat;
+    });
+    this.detWorker.postMessage({ id, url: new URL(`/city/g/${t.tx}_${t.ty}.bin?v=${this.version}`, location.href).href, size });
+  }
+  private dropDet(t: Tile) {
+    if (t.det) {
+      if (t.baseMesh) t.baseMesh.material = this.mats.base;
+      (t.det.tex.image as ImageBitmap | undefined)?.close?.();
+      t.det.tex.dispose(); t.det.mask.dispose(); t.det.mat.dispose();
+      t.det = undefined;
+    }
+    if (t.detState === 2) t.detState = 0;
   }
   async init(onProgress: (s: string) => void) {
     this.meta = await (await fetch('/city/meta.json', { cache: 'no-cache' })).json(); this.version = this.meta.v ?? this.meta.built;
@@ -125,9 +165,9 @@ export class City {
     const R = t.kind === 'f' || t.kind === 'l' ? 2900 : 740;
     if (t.kind === 'g') {
       t.roads = extractRoads(t.cx, t.cz, [[s.op, s.oa, s.oi], [s.sp, s.sa, s.si]]);
-      if (s.bp) add(new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base), 0);
+      if (s.bp) { const bm = new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base); t.baseMesh = bm; add(bm, 0); }
       if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = Math.abs(this.height(t.cx, t.cz) - 2) < 6; }
-      if (s.op) add(new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.overlay), 1);
+      if (s.op) { const om = new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.overlay); t.ovMesh = om; add(om, 1); }
       if (s.sp) add(new THREE.Mesh(geom(s.sp, s.sa, s.si, R + 500), this.mats.structure), 6, true);
     } else if (t.kind === 'f') {
       if (s.bp) { const o = new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.far); masked(o, 'gmask'); add(o, 0); }
@@ -166,7 +206,12 @@ export class City {
         .finally(() => { this.inflight--; });
     }
   }
-  private show(t: Tile | null, on: boolean) { if (t && t.state === 2) for (const o of t.objs) o.visible = on; }
+  private show(t: Tile | null, on: boolean) {
+    if (!t || t.state !== 2) return;
+    const useDet = on && this.detActive && t.detState === 2 && !!t.det;
+    if (t.baseMesh && t.det) t.baseMesh.material = useDet ? t.det.mat : this.mats.base;
+    for (const o of t.objs) o.visible = useDet && o === t.ovMesh ? false : on;
+  }
 
   /** Choose levels for this frame. `dist` is camera distance to each tile in metres. */
   update(cam: THREE.PerspectiveCamera, frustum: THREE.Frustum, focus: THREE.Vector3, budgetMs = 5) {
@@ -178,10 +223,12 @@ export class City {
     for (const t of this.tiles.values()) if (t.state === 2) for (const o of t.objs) o.visible = false;
     const gmask = new Map<string, number>(), bmask = new Map<string, number>(); this.casters.length = 0; this.lights.length = 0;
     const cp = cam.position; let miss = 0;
+    this.detActive = this.quality >= 0.4 && (cp.y < 1100 || cp.distanceTo(focus) < 2800);
     const X0 = this.meta.gx0 / 1000, X1 = X0 + (this.meta.gw - 1) / 32, Y0 = this.meta.gn0 / 1000, Y1 = Y0 + (this.meta.gh - 1) / 32;
     // near tiles in a window around the focus (skipped when camera altitude alone exceeds MID)
     if (cp.y - 500 < MID) {
-      const reach = Math.ceil(Math.min(MID, cp.distanceTo(focus) * 2.2) / 1000) + 1, fx = Math.floor(focus.x / 1000), fy = Math.floor(-focus.z / 1000), rr = Math.min(reach, 20);
+      const minReach = cp.y < 600 ? 2200 : 0;
+      const reach = Math.ceil(Math.min(MID, Math.max(cp.distanceTo(focus) * 2.2, minReach)) / 1000) + 1, fx = Math.floor(focus.x / 1000), fy = Math.floor(-focus.z / 1000), rr = Math.min(reach, 20);
       for (let ty = Math.max(Y0, fy - rr); ty <= Math.min(Y1 - 1, fy + rr); ty++) for (let tx = Math.max(X0, fx - rr); tx <= Math.min(X1 - 1, fx + rr); tx++) {
         const cx = tx * 1000 + 500, cz = -(ty * 1000 + 500), d = Math.max(1, Math.hypot(cp.x - cx, cp.y, cp.z - cz) - 500);
         if (d > MID) continue;
@@ -205,6 +252,18 @@ export class City {
     // Distant terrain and skyline are small. Once the first view is in, fetch all of it so no flight ever outruns the ground.
     if (this.loadedOnce && q >= 0.7 && this.queue.length === 0 && this.inflight < 3) for (const kind of ['f', 'l'] as const) { let n = 0; for (const { tx, ty } of this.farList[kind]) { const t = this.get(kind, tx, ty)!; if (t.state === 0 && n++ < 2) this.want(t, 9e5); else if (t.state !== 0) t.used = this.frame; } }
     this.waterInView = water || this.seaInView(cam);
+    // Stream high-res near raster `det` textures for the 4 closest ground tiles when zoomed in
+    if (this.detActive) {
+      const nearG: [number, Tile][] = [];
+      for (const t of this.tiles.values()) {
+        if (t.kind !== 'g' || t.state !== 2) continue;
+        const fd = Math.hypot(t.cx - focus.x, t.cz - focus.z);
+        if (fd < 1450) nearG.push([fd, t]);
+        else if (t.det && fd > 2200) this.dropDet(t);
+      }
+      nearG.sort((a, b) => a[0] - b[0]);
+      for (let i = 0; i < Math.min(4, nearG.length); i++) this.wantDet(nearG[i][1]);
+    }
     this.pending = miss + this.ready.length; if (!this.loadedOnce && miss === 0 && this.frame > 5) this.loadedOnce = true;
     this.pump(); if (this.frame % 120 === 0) this.evict();
     this.sea.position.set(0, U.uTide.value, 0);
@@ -212,7 +271,7 @@ export class City {
   }
   private evict() {
     const list = [...this.tiles.values()].filter((t) => t.state === 2 && t.kind !== 'f' && t.kind !== 'l').sort((a, b) => a.used - b.used); let bytes = list.reduce((s, t) => s + t.bytes, 0); const cap = this.budget * Math.min(1, this.quality);
-    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; t.roads = undefined; }
+    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; this.dropDet(t); for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.baseMesh = undefined; t.ovMesh = undefined; t.state = 0; t.info = undefined; t.roads = undefined; }
   }
   /** Road segment arrays for loaded nearby ground tiles within `r` metres of `(x, z)`. */
   roadTiles(x: number, z: number, r: number): Float32Array[] {
@@ -221,6 +280,68 @@ export class City {
       if (t.kind === 'g' && t.state === 2 && t.roads && this.frame - t.used <= 5 && Math.abs(t.cx - x) <= rr && Math.abs(t.cz - z) <= rr) out.push(t.roads);
     }
     return out;
+  }
+  /** True when `(x, z)` lies on a road or its adjacent sidewalk (protects streets from diagonal building AABB corners). */
+  private onRoad(x: number, z: number, pad = 2.4): boolean {
+    for (const t of this.tiles.values()) {
+      if (t.kind !== 'g' || t.state !== 2 || !t.roads || Math.abs(t.cx - x) > 650 || Math.abs(t.cz - z) > 650) continue;
+      const segs = t.roads;
+      for (let i = 0; i < segs.length; i += 13) {
+        const ax = segs[i], az = segs[i + 2], bx = segs[i + 3], bz = segs[i + 5], hw = segs[i + 12] * 0.5 + pad;
+        if (x < Math.min(ax, bx) - hw || x > Math.max(ax, bx) + hw || z < Math.min(az, bz) - hw || z > Math.max(az, bz) + hw) continue;
+        const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+        const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+        const px = ax + dx * u - x, pz = az + dz * u - z;
+        if (px * px + pz * pz <= hw * hw) return true;
+      }
+    }
+    return false;
+  }
+  /** Push a walker/flyer circle `(x, z, r)` out of nearby building AABBs (`t.info`), never blocking road/sidewalk corridors. */
+  collideWalk(x: number, z: number, y: number, r = 0.85): [number, number] | null {
+    if (this.onRoad(x, z)) return null;
+    let nx = x, nz = z, hit = false;
+    for (let pass = 0; pass < 2; pass++) {
+      for (const t of this.tiles.values()) {
+        if (!t.info || t.state !== 2 || Math.abs(t.cx - nx) > 700 || Math.abs(t.cz - nz) > 700) continue;
+        const I = t.info;
+        for (let k = 0; k < I.length; k += 7) {
+          const rx0 = t.cx + I[k] / 4, rx1 = t.cx + I[k + 2] / 4;
+          const za = t.cz - I[k + 1] / 4, zb = t.cz - I[k + 3] / 4;
+          const rz0 = Math.min(za, zb), rz1 = Math.max(za, zb);
+          const wx = rx1 - rx0, wz = rz1 - rz0;
+          // Skip huge complex/courtyard/diagonal AABBs that span streets
+          if (wx > 85 || wz > 85 || wx < 2 || wz < 2) continue;
+          const y0 = I[k + 4] / 4, y1 = I[k + 5] / 4;
+          if (y < y0 - 1.5 || y > y1 + 0.5) continue;
+          // Inset AABB slightly so rotated building corners don't protrude into sidewalks
+          const ix = Math.min(2.2, wx * 0.15), iz = Math.min(2.2, wz * 0.15);
+          const x0 = rx0 + ix, x1 = rx1 - ix, z0 = rz0 + iz, z1 = rz1 - iz;
+          if (nx + r <= x0 || nx - r >= x1 || nz + r <= z0 || nz - r >= z1) continue;
+          const dl = nx + r - x0, dr = x1 - (nx - r), dt = nz + r - z0, db = z1 - (nz - r);
+          const m = Math.min(dl, dr, dt, db);
+          if (m === dl) nx = x0 - r;
+          else if (m === dr) nx = x1 + r;
+          else if (m === dt) nz = z0 - r;
+          else nz = z1 + r;
+          hit = true;
+        }
+      }
+    }
+    return hit ? [nx, nz] : null;
+  }
+  /** Find nearest free street spot if `(x, z)` is inside a building footprint. */
+  findFreeStreet(x: number, z: number): [number, number] {
+    const y = Math.max(0, this.height(x, z)) + 1.7;
+    if (!this.collideWalk(x, z, y, 0.9)) return [x, z];
+    for (const rad of [6, 12, 18, 26, 36, 50]) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        const tx = x + Math.cos(a) * rad, tz = z + Math.sin(a) * rad;
+        if (!this.collideWalk(tx, tz, Math.max(0, this.height(tx, tz)) + 1.7, 0.9)) return [tx, tz];
+      }
+    }
+    return [x, z];
   }
   /** March a ray through building boxes of loaded tiles. Returns the first building hit; its id is the tile and the record's place in it. */
   // ---- the city in a chosen year. A city may bake, beside its tiles, the year of the building each vertex belongs to

@@ -298,6 +298,30 @@ const CS: Record<string, string> = {
   'Not for navigation in traffic: look up, not at the screen.': 'Nejde o navigaci do provozu: dívejte se kolem sebe, ne do displeje.',
   'Walking': 'Pěšky',
   'to go': 'zbývá',
+
+  // Free camera & controls mode
+  'Camera & controls  F / G': 'Kamera a ovládání  F / G',
+  'Camera & controls': 'Kamera a ovládání',
+  'Camera mode': 'Režim kamery',
+  'Orbit': 'Orbita',
+  'Fly': 'Let',
+  'Walk': 'Chůze',
+  'Drop to street here': 'Sestoupit na ulici zde',
+  'Mouse look (Pointer Lock)': 'Rozhlížení myší (Pointer Lock)',
+  'Field of view': 'Zorné pole (FOV)',
+  'Movement speed': 'Rychlost pohybu',
+  'Mouse sensitivity': 'Citlivost myši',
+  'Building collisions': 'Kolize s budovami',
+  'Head bob': 'Pohupování při chůzi',
+  'Free-camera controls': 'Ovládání volné kamery',
+  'Look around': 'Rozhlížení',
+  'Sprint / Boost': 'Běh / Zrychlení',
+  'Up / Down / Jump': 'Nahoru / Dolů / Skok',
+  'Fly / Walk mode': 'Režim Let / Chůze',
+  'Back to orbit': 'Zpět na orbitu',
+  'Fly mode': 'Režim letu',
+  'Walk mode': 'Režim chůze',
+  'Orbit mode': 'Orbitální režim',
 };
 
 /** Translate a UI string into the active language (identity in English). */

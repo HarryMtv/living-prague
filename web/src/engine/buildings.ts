@@ -2,20 +2,20 @@ import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 
 const VERT = COMMON_VERT + /* glsl */ `
-attribute vec4 pos4; attribute vec4 attr; attribute vec4 yr4; uniform float uYear; varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL;
+attribute vec4 pos4; attribute vec4 attr; attribute vec4 yr4; uniform float uYear; varying vec3 vW; varying vec3 vP; varying vec3 vRel; varying float vH; varying vec4 vA; varying vec2 vL;
 // yr4 holds the year a building was built, low byte then high; a tile without it reads as zero, which always shows
-void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vP=pos4.xyz*2047.9375; vL=vP.xz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5); gl_Position=projectionMatrix*viewMatrix*w;
+void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vRel=w.xyz-cameraPosition; vP=pos4.xyz*2047.9375; vL=vP.xz; vH=pos4.w*4095.875; vA=floor(attr*255.+.5); gl_Position=projectionMatrix*viewMatrix*w;
   if(floor(yr4.x*255.+.5)+floor(yr4.y*255.+.5)*256.>uYear) gl_Position=vec4(2.,2.,2.,1.); }`;
 
 // styles: 0 wood 1 brick 2 brownstone 3 stone 4 concrete 5 glass 6 industrial 7 civic 8 structure 9 modern
 const FRAG = COMMON_FRAG + /* glsl */ `
-varying vec3 vW; varying vec3 vP; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo;
+varying vec3 vW; varying vec3 vP; varying vec3 vRel; varying float vH; varying vec4 vA; varying vec2 vL; uniform float uMode,uMaskLo;
 vec3 pick(vec3 a,vec3 b,vec3 c,vec3 d,float r){return r<.25?a:r<.5?b:r<.75?c:d;}
 void main(){
   REFLCLIP
   if(uMode>1.5&&farMasked(vL,uMaskLo)) discard;
-  vec3 N=normalize(cross(dFdx(vP),dFdy(vP))); vec3 V=normalize(cameraPosition-vW); if(dot(N,V)<0.) N=-N;
-  int st=int(vA.x+.5); float r=floor(vA.y+.5)/255., H=floor(vA.z+.5); int tint=int(vA.w+.5); float r2=fract(r*7.31+.13), r3=fract(r*17.7+.41); float px=max(length(dFdx(vP)),length(dFdy(vP)));
+  vec3 N=normalize(cross(dFdx(vRel),dFdy(vRel))); vec3 V=normalize(-vRel); if(dot(N,V)<0.) N=-N;
+  int st=int(vA.x+.5); float r=floor(vA.y+.5)/255., H=floor(vA.z+.5); int tint=int(vA.w+.5); float r2=fract(r*7.31+.13), r3=fract(r*17.7+.41); float px=max(length(dFdx(vRel)),length(dFdy(vRel)));
   vec3 wall,roof; float fh=3.3, ww=2.6, wf=.46, wfh=.5; float glass=0.;
   if(st==0){ wall=pick(vec3(.72,.69,.60),vec3(.62,.64,.60),vec3(.76,.72,.65),vec3(.50,.55,.57),r); wall=mix(wall,pick(vec3(.62,.47,.36),vec3(.66,.60,.42),vec3(.44,.50,.43),vec3(.80,.79,.75),r2),step(.55,r3)); roof=pick(vec3(.30,.28,.27),vec3(.37,.33,.30),vec3(.34,.35,.36),vec3(.42,.34,.29),r2); fh=2.9; ww=2.9; wf=.3; wfh=.42; }
   else if(st==1){ wall=pick(vec3(.43,.235,.18),vec3(.50,.295,.225),vec3(.39,.225,.18),vec3(.54,.37,.29),r); roof=pick(vec3(.34,.32,.31),vec3(.46,.44,.42),vec3(.28,.27,.27),vec3(.52,.50,.47),r2); fh=3.2; ww=2.3; wf=.38; wfh=.52; }
@@ -47,8 +47,8 @@ void main(){
     alb=wall; ao=mix(.58,1.,smoothstep(-1.,9.,vH));
     if(wf>.01&&uLamps>.02&&vH>0.&&vH<H-.5){ float band=step(.35,fract(vH/fh)); emit+=mix(vec3(1.,.72,.42),vec3(.88,.92,1.),step(.5,r2))*wf*wfh*band*uLamps*(.16+.34*r3); }
   } else {
-    ${'' /* the facade tangent comes from a quantized bearing, so windows hold still however noisy the derivative normal is */}
-    float th=floor(atan(N.x,-N.z)*162.97466+.5)/162.97466; vec2 tq=vec2(cos(th),sin(th)); float u=dot(vP.xz,tq); float v=vH; alb=wall;
+    ${'' /* camera-relative derivative normal gives high-precision wall tangent without close-up quantization speckle */}
+    vec2 tq=normalize(vec2(-N.z,N.x)+vec2(1e-6,0.)); float u=dot(vP.xz,tq); float v=vH; alb=wall;
     float wMicro=smoothstep(.65,.08,px);
     if(wMicro>.001){
       if(st==1||st==2){
@@ -76,14 +76,14 @@ void main(){
       float fu=u/ww, fv=v/fh; vec2 ce=floor(vec2(fu,fv)); vec2 fr=fract(vec2(fu,fv))-.5; float ax=px/ww, ay=px/fh; float lod=smoothstep(.95,.34,max(ax,ay*.8)), lodF=smoothstep(1.25,.5,ay);
       float wx=smoothstep(wf*.5+ax*.5,wf*.5-ax*.5,abs(fr.x)), wy=smoothstep(wfh*.5+ay*.5,wfh*.5-ay*.5,abs(fr.y-.04)); if(st==5&&r2<.4) wx=1.; if(st==4&&r2>.6) wx=1.;
       ${'' /* too far to resolve windows, a facade still shows its floors as bands of glazing */}
-      win=mix(mix(wf*wfh*.92,wy*wf*.96,lodF),wx*wy,lod)*top; id=h21(ce+vec2(r*311.,floor(th*20.)));
+      win=mix(mix(wf*wfh*.92,wy*wf*.96,lodF),wx*wy,lod)*top; id=h21(ce+vec2(r*311.,r2*97.));
       vec3 gl=mix(vec3(.13,.15,.17),vec3(.26,.31,.35),r3);
       ${'' /* subtle blind/interior depth gradient inside the pane */}
       float blind=smoothstep(-.15,.22,fr.y-.04)*step(.42,fract(id*11.3));
       vec3 paneCol=mix(gl,gl*1.35+vec3(.08,.07,.06),blind*.45*lod);
       alb=mix(alb,mix(paneCol,wall*.55,glass*.35),win*(.88));
       ${'' /* close-up window mullions, frames, deep reveals, sills & lintels */}
-      float det=smoothstep(.45,.08,px)*lod*top;
+      float det=smoothstep(.45,.08,px)*lod*top, mulMask=0.;
       if(det>.001&&st!=5){
         float dy=fr.y-.04;
         ${'' /* outer frame & cross-mullions inside the glass */}
@@ -92,6 +92,7 @@ void main(){
         float mulV=1.-smoothstep(.018,.038,abs(fr.x));
         float mulH=1.-smoothstep(.018,.038,abs(dy-.05));
         float mul=max(max(frameX,frameY),max(mulV,mulH))*win;
+        mulMask=mul*det;
         vec3 fCol=mix(vec3(.82,.80,.76),vec3(.28,.27,.26),step(.65,r2));
         alb=mix(alb,fCol,mul*.78*det);
         ${'' /* inner top reveal shadow */}
@@ -117,7 +118,7 @@ void main(){
       float fl=h21(vec2(ce.y,r*97.)); float oc=office?occ*(.25+1.15*step(.45,fl)*fl)*(.45+.75*r3):occ*(.5+r3); float on=step(id,oc); float flick=h21(ce+r*13.);
       vec3 lc=office?mix(vec3(1.,.83,.60),vec3(.80,.89,1.),step(.62,h21(vec2(ce.y*.37,r*71.)))*.85):mix(vec3(1.,.58,.26),vec3(1.,.77,.50),flick); if(flick>.965&&!office) lc=vec3(.45,.6,1.);
       float blk=h21(floor(vec2(u/11.,v/(fh*3.)))+r*53.); float Lf=office?step(h21(vec2(ce.y,r*191.)),oc*1.15)*(.3+.6*blk):oc*(.3+1.2*blk*blk);
-      float L=mix(mix(oc*(.25+1.3*blk*blk),Lf,lodF),on*(.35+1.1*flick*flick),lod); lum=win*L*uLamps*(tint==2?.4:1.); emit+=lc*lum*(office?.95:1.05);
+      float L=mix(mix(oc*(.25+1.3*blk*blk),Lf,lodF),on*(.35+1.1*flick*flick),lod); lum=win*L*uLamps*(tint==2?.4:1.)*(1.-mulMask*.85); emit+=lc*lum*(office?.95:1.05);
       float floorLine=smoothstep(.06,.0,abs(fract(fv)-.02))*lod; if(st==4||st==3||st==9) alb*=1.-.1*floorLine;
       ${'' /* ground-floor glow for shops */}
       if((st==1||st==3||st==9||st==5)&&v<4.&&r3>.45) emit+=vec3(1.,.78,.5)*uLamps*.3*smoothstep(.2,1.,v)*(h21(vec2(floor(u/7.),r*31.))>.45?1.:.1)*(1.-smoothstep(1.5,6.,px)*.6);

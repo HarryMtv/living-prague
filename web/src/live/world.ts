@@ -51,6 +51,8 @@ export class World {
     this.order = [...this.marks.values()].sort((a, b) => (b.state - a.state) || ((b.pri ?? 0) - (a.pri ?? 0)));
   }
   update(dt: number) {
+    if (this.en.rig.navMode !== 'orbit') { this.group.visible = false; this.shown.length = 0; return; }
+    this.group.visible = true;
     if (this.dirty) this.rebuild(); const mpp = this.en.mpp, fr = this.en.frustum, p = this.p, q = this.q, cam = this.en.rig.cam, W = this.en.canvas.clientWidth, H = this.en.canvas.clientHeight; this.mat.uniforms.uRes.value.set(W, H); const A = this.geo.getAttribute('iPos') as THREE.InstancedBufferAttribute, B = this.geo.getAttribute('iCol') as THREE.InstancedBufferAttribute, I = this.geo.getAttribute('iInf') as THREE.InstancedBufferAttribute, sp = this.stem.geometry.getAttribute('position') as THREE.BufferAttribute, sc = this.stem.geometry.getAttribute('col') as THREE.BufferAttribute; let n = 0; this.shown.length = 0; const occ = new Map<number, Mark>();
     for (const m of this.order) {
       const far = (m.far ?? m.layer.far) * (m.state ? 2.6 : 1), want = m.id === this.selected || mpp < far ? 1 : 0; p.set(m.x, m.y, m.z); if (!want && m.a <= 0.01) continue; if (!fr.containsPoint(p)) { m.a = want; continue; }
