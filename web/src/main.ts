@@ -13,6 +13,7 @@ import { applySky, phenology } from './engine/sky.ts';
 import { Weather } from './engine/weather.ts';
 import { Live } from './live/store.ts';
 import { Fleet } from './live/fleet.ts';
+import { Traffic3D } from './live/traffic3d.ts';
 import { World } from './live/world.ts';
 import { layer, layerOfEntity } from './live/layers.ts';
 import { App, VIEWS, type Poi } from './ui/app.ts';
@@ -45,7 +46,7 @@ const OPENING = isPhone() ? CITY.view.openPhone ?? CITY.view.open : CITY.view.op
 const hash = /^#([-\d.]+),([-\d.]+),([\d.]+),([-\d.]+),([\d.]+)/.exec(location.hash); en.rig.snap(hash ? { x: +hash[1], z: +hash[2], dist: +hash[3], az: +hash[4], tilt: +hash[5] } : { ...OPENING, ...OPEN_FROM });
 try { await en.city.init((s) => prog(s === 'terrain' ? tr('Raising the land') : s, 0.3)); } catch (e) { prog(tr('The city files could not be loaded. Retrying shortly.'), 0.06); setTimeout(() => location.reload(), 12000); throw e; }
 prog(tr('Finding everyone'), 0.5);
-const live = new Live(), fleet = new Fleet(en), world = new World(en, live, fleet), weather = new Weather(en), labels = new Labels(en), clock = new Clock(live, fleet, world); world.time = () => clock.now();
+const live = new Live(), fleet = new Fleet(en), traffic3d = new Traffic3D(en), world = new World(en, live, fleet), weather = new Weather(en), labels = new Labels(en), clock = new Clock(live, fleet, world); world.time = () => clock.now();
 document.body.insertBefore(labels.el, document.getElementById('ui')); labels.on = pref('labels', true);
 // the two layers that are weather, not things: the clouds overhead and the radar drape
 weather.cloudsOn = layer('clouds').on;
@@ -102,7 +103,7 @@ let skyT = 0, skyAcc = 1, skyWx: any = {}; function sky(dt: number) {
   // representative traffic volume: typical curve by hour, pulled toward observed road speeds when a feed provides them
   const hr = hourIn(clock.now()), i = Math.floor(hr), base = TRAFFIC[i % 24] + (TRAFFIC[(i + 1) % 24] - TRAFFIC[i % 24]) * (hr - i), dow = new Date(clock.now()).getDay(); typical += (base * (dow === 0 || dow === 6 ? 0.78 : 1) - typical) * k; let obs = 0, n = 0; for (const e of live.entities.values()) if (e.kind === 'roadsegment' && typeof e.props.ratio === 'number') { obs += e.props.ratio as number; n++; } U.uTraffic.value = n > 5 ? typical * 0.5 + (1.15 - obs / n) * 0.6 : typical; U.uTrafficOn.value = layer('traffic').on ? 1 : 0; weather.update(dt, w);
 }
-en.onFrame.push((dt, now) => { clock.tick(dt); sky(dt); fleet.update(now, dt, live.skew); world.update(dt); labels.update(); app.tick(now); if ((en.city.loadedOnce || (now > 6500 && en.city.stats().tiles >= 45)) && !boot.classList.contains('out')) openUp(7); else if (!boot.classList.contains('out')) prog(live.connected ? 'Building the city' : 'Finding everyone', 0.5 + 0.5 * Math.min(1, en.city.stats().tiles / 70)); if (now - skyT > 1500) { skyT = now; const p = en.rig.goal, n = `#${p.x.toFixed(0)},${p.z.toFixed(0)},${p.dist.toFixed(0)},${(((p.az % 360) + 360) % 360).toFixed(0)},${p.tilt.toFixed(0)}`; if (n !== location.hash && !app.ambient && boot.classList.contains('out')) history.replaceState(null, '', n); } });
+en.onFrame.push((dt, now) => { clock.tick(dt); sky(dt); fleet.update(now, dt, live.skew); traffic3d.update(dt); world.update(dt); labels.update(); app.tick(now); if ((en.city.loadedOnce || (now > 6500 && en.city.stats().tiles >= 45)) && !boot.classList.contains('out')) openUp(7); else if (!boot.classList.contains('out')) prog(live.connected ? 'Building the city' : 'Finding everyone', 0.5 + 0.5 * Math.min(1, en.city.stats().tiles / 70)); if (now - skyT > 1500) { skyT = now; const p = en.rig.goal, n = `#${p.x.toFixed(0)},${p.z.toFixed(0)},${p.dist.toFixed(0)},${(((p.az % 360) + 360) % 360).toFixed(0)},${p.tilt.toFixed(0)}`; if (n !== location.hash && !app.ambient && boot.classList.contains('out')) history.replaceState(null, '', n); } });
 // Dismissing the loading screen and landing the opening view are one step. When tiles are slow, the 15 s
 // fallback used to drop the screen alone, leaving the camera at its pulled-back start and the welcome unshown.
 function openUp(flySeconds: number) {

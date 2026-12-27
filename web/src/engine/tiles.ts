@@ -11,7 +11,45 @@ export interface CityMeta {
   tiles: Record<'g' | 'f' | 'b' | 'm' | 'l' | 't', [number, number][]>; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[]; styles: string[];
 }
 type Decoded = { head: any; s: Sections; bytes: number };
-interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; bytes: number; wantT: number; fails: number }
+interface Tile { key: string; kind: string; tx: number; ty: number; cx: number; cz: number; state: 0 | 1 | 2 | 3; objs: THREE.Object3D[]; used: number; info?: Int16Array; names?: string[]; roads?: Float32Array; bytes: number; wantT: number; fails: number }
+
+/** Extract traffic-bearing road segments from a ground tile's ribbon geometry before GPU upload frees the arrays.
+ *  Layout (13 floats/seg): [ax, ay, az, bx, by, bz, s0, s1, rx, rz, mat, info, w] */
+function extractRoads(cx: number, cz: number, parts: [Int16Array | undefined, Uint8Array | undefined, Uint16Array | Uint32Array | undefined][]): Float32Array | undefined {
+  const out: number[] = [];
+  for (const [p, a, idx] of parts) {
+    if (!p || !a || !idx) continue;
+    for (let k = 0; k + 5 < idx.length; k += 3) {
+      const i1 = idx[k], i3 = idx[k + 1], i0 = idx[k + 2];
+      if (i1 !== i0 + 1 || i3 !== i0 + 3 || idx[k + 3] !== i0 || idx[k + 4] !== i3 || idx[k + 5] !== i0 + 2) continue;
+      k += 3;
+      const a0 = i0 * 4, a1 = i1 * 4;
+      const mat = a[a0];
+      if (mat < 30 || mat > 32) continue;
+      const info = a[a0 + 3];
+      if (info >= 250) continue;
+      if (a[a0 + 1] !== 0 || a[a1 + 1] !== 255) continue;
+      const w = a[a0 + 2] * 0.25;
+      if (w < 2.2) continue;
+      const p0 = i0 * 4, p1 = i1 * 4, p2 = (i0 + 2) * 4, p3 = i3 * 4;
+      const s0 = p[p0 + 3] * 0.25, s1 = p[p2 + 3] * 0.25;
+      const ds = Math.abs(s1 - s0);
+      if (ds < 0.5 || ds > 400) continue;
+      const lx0 = cx + p[p0] * 0.0625, y0 = p[p0 + 1] * 0.0625, lz0 = cz + p[p0 + 2] * 0.0625;
+      const rx0 = cx + p[p1] * 0.0625, rz0 = cz + p[p1 + 2] * 0.0625;
+      const lx1 = cx + p[p2] * 0.0625, y1 = p[p2 + 1] * 0.0625, lz1 = cz + p[p2 + 2] * 0.0625;
+      const rx1 = cx + p[p3] * 0.0625, rz1 = cz + p[p3 + 2] * 0.0625;
+      const ax = (lx0 + rx0) * 0.5, az = (lz0 + rz0) * 0.5;
+      const bx = (lx1 + rx1) * 0.5, bz = (lz1 + rz1) * 0.5;
+      let rdx = (rx0 - lx0) + (rx1 - lx1), rdz = (rz0 - lz0) + (rz1 - lz1);
+      const rl = Math.hypot(rdx, rdz);
+      if (rl < 0.1) continue;
+      rdx /= rl; rdz /= rl;
+      out.push(ax, y0, az, bx, y1, bz, s0, s1, rdx, rdz, mat, info, w);
+    }
+  }
+  return out.length ? Float32Array.from(out) : undefined;
+}
 
 /** normalized int16 -> metres */
 const SC = 32767 / 16;
@@ -86,6 +124,7 @@ export class City {
     const masked = (o: THREE.Mesh, which: 'gmask' | 'bmask') => { o.onBeforeRender = (_r, _s, _c, _g, mat: any) => { if (!mat.uniforms?.uMaskLo) return; mat.uniforms.uMaskLo.value = (t as any)[which] ?? 0; mat.uniformsNeedUpdate = true; }; };
     const R = t.kind === 'f' || t.kind === 'l' ? 2900 : 740;
     if (t.kind === 'g') {
+      t.roads = extractRoads(t.cx, t.cz, [[s.op, s.oa, s.oi], [s.sp, s.sa, s.si]]);
       if (s.bp) add(new THREE.Mesh(geom(s.bp, s.ba, s.bi, R), this.mats.base), 0);
       if (s.wp) { add(new THREE.Mesh(geom(s.wp, s.wa, s.wi, R), this.mats.water), 4); (t as any).wet = Math.abs(this.height(t.cx, t.cz) - 2) < 6; }
       if (s.op) add(new THREE.Mesh(geom(s.op, s.oa, s.oi, R), this.mats.overlay), 1);
@@ -173,7 +212,15 @@ export class City {
   }
   private evict() {
     const list = [...this.tiles.values()].filter((t) => t.state === 2 && t.kind !== 'f' && t.kind !== 'l').sort((a, b) => a.used - b.used); let bytes = list.reduce((s, t) => s + t.bytes, 0); const cap = this.budget * Math.min(1, this.quality);
-    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; }
+    for (const t of list) { if (bytes < cap || this.frame - t.used < 240) break; bytes -= t.bytes; for (const o of t.objs) { this.group.remove(o); (o as THREE.Mesh).geometry.dispose(); } t.objs = []; t.state = 0; t.info = undefined; t.roads = undefined; }
+  }
+  /** Road segment arrays for loaded nearby ground tiles within `r` metres of `(x, z)`. */
+  roadTiles(x: number, z: number, r: number): Float32Array[] {
+    const out: Float32Array[] = [], rr = r + 750;
+    for (const t of this.tiles.values()) {
+      if (t.kind === 'g' && t.state === 2 && t.roads && this.frame - t.used <= 5 && Math.abs(t.cx - x) <= rr && Math.abs(t.cz - z) <= rr) out.push(t.roads);
+    }
+    return out;
   }
   /** March a ray through building boxes of loaded tiles. Returns the first building hit; its id is the tile and the record's place in it. */
   // ---- the city in a chosen year. A city may bake, beside its tiles, the year of the building each vertex belongs to

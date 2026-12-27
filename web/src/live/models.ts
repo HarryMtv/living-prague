@@ -24,6 +24,22 @@ class B {
   }
   flat(pts: number[][], th: number, hex: string, tint = 0) { const k = new THREE.Color(hex), c = [k.r, k.g, k.b]; for (let i = 1; i < pts.length - 1; i++) { this.tri(pts[0], pts[i + 1], pts[i], c, tint, 0); const D = (q: number[]) => [q[0], q[1] - th, q[2]]; this.tri(D(pts[0]), D(pts[i]), D(pts[i + 1]), c, tint, 0); } return this; }
   fin(pts: number[][], hex: string, tint = 0) { const k = new THREE.Color(hex), c = [k.r, k.g, k.b]; for (let i = 1; i < pts.length - 1; i++) { this.tri(pts[0], pts[i], pts[i + 1], c, tint, 0); this.tri(pts[0], pts[i + 1], pts[i], c, tint, 0); } return this; }
+  /** octagonal wheel with metallic hubcap, axle along X */
+  wheel(x: number, y: number, z: number, r: number, w: number, tire = '#1a1c1e', rim = '#9da3a8') {
+    const seg = 8, tc = new THREE.Color(tire), rc = new THREE.Color(rim), cT = [tc.r, tc.g, tc.b], cR = [rc.r, rc.g, rc.b];
+    const x0 = x - w / 2, x1 = x + w / 2, ox = x >= 0 ? x1 : x0, ix = x >= 0 ? x0 : x1, s = x >= 0 ? 1 : -1;
+    const pt = (xi: number, rad: number, k: number) => { const a = (k / seg) * Math.PI * 2; return [xi, y + Math.cos(a) * rad, z + Math.sin(a) * rad]; };
+    for (let i = 0; i < seg; i++) {
+      const a0 = pt(x0, r, i), a1 = pt(x0, r, i + 1), b0 = pt(x1, r, i), b1 = pt(x1, r, i + 1);
+      this.quad(a0, b0, b1, a1, cT, 0, 0);
+      const o0 = pt(ox, r, i), o1 = pt(ox, r, i + 1), h0 = pt(ox + s * 0.015, r * 0.56, i), h1 = pt(ox + s * 0.015, r * 0.56, i + 1), oc = [ox + s * 0.025, y, z];
+      if (s > 0) { this.quad(o0, h0, h1, o1, cT, 0, 0); this.tri(oc, h0, h1, cR, 0, 0); }
+      else { this.quad(o1, h1, h0, o0, cT, 0, 0); this.tri(oc, h1, h0, cR, 0, 0); }
+      const i0 = pt(ix, r, i), i1 = pt(ix, r, i + 1), ic = [ix, y, z];
+      if (s > 0) this.tri(ic, i1, i0, cT, 0, 0); else this.tri(ic, i0, i1, cT, 0, 0);
+    }
+    return this;
+  }
   build() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('col', new THREE.Float32BufferAttribute(this.c, 4)); g.setAttribute('glow', new THREE.Float32BufferAttribute(this.g, 1)); g.computeBoundingBox(); return g; }
 }
 const glass = '#20262c', dark = '#2b2d30', steel = '#b9bec2', white = '#f1efe9';
@@ -33,7 +49,6 @@ function railcar(l: number, w: number, h: number, body: string, band: 'full' | '
   b.box(0, h * 0.46, -l / 2 - 0.04, w * 0.8, h * 0.3, 0.1, glass); b.box(-w * 0.3, 1.2, -l / 2 - 0.06, 0.4, 0.3, 0.14, '#fff', { glow: 2 }).box(w * 0.3, 1.2, -l / 2 - 0.06, 0.4, 0.3, 0.14, '#fff', { glow: 2 }); b.box(-w * 0.3, 1.2, l / 2 + 0.06, 0.4, 0.3, 0.14, '#a00', { glow: 3 }).box(w * 0.3, 1.2, l / 2 + 0.06, 0.4, 0.3, 0.14, '#a00', { glow: 3 });
   for (const z of [-0.28, 0, 0.28]) b.box(0, h + 0.12, z * l, w * 0.5, 0.28, l * 0.12, '#73777a');
   if (panto) {
-    // roof pantograph so trams read immediately as electric streetcars
     const py = h + 0.2, pz = -l * 0.16;
     b.box(0, py, pz, 1.1, 0.18, 1.4, '#44484c');
     b.box(0, py + 0.18, pz + 0.25, 0.18, 1.05, 0.18, '#3a3e42', { dz: -0.55 });
@@ -41,22 +56,172 @@ function railcar(l: number, w: number, h: number, body: string, band: 'full' | '
   }
   return b;
 }
-function bus(l: number, artic: boolean, tint: number) {
-  const b = new B(), seg = artic ? [[-l * 0.21, l * 0.56], [l * 0.295, l * 0.39]] : [[0, l]]; if (artic) b.box(0, 0.55, l * 0.085, 2.25, 2.35, 1.25, '#2b2d30');
-  for (const [z, L] of seg) {
-    b.box(0, 0.32, z, 2.35, 0.58, L * 0.96, dark);
-    b.box(0, 0.72, z, 2.55, 2.18, L, white, { tint: 0, tz: 0.18, dz: 0.08 });
-    b.box(0, 0.78, z, 2.6, 0.72, L * 1.002, '#ffffff', { tint });
-    b.box(0, 1.56, z, 2.62, 0.94, L * 0.93, glass, { glow: 1 });
-    b.box(0, 2.9, z, 2.32, 0.22, L * 0.9, '#ffffff', { tint: tint * 0.85, tx: 0.22, tz: 0.2 });
-    b.box(0, 3.12, z + L * 0.08, 1.45, 0.32, L * 0.26, '#8a8d8f', { tx: 0.15, tz: 0.15 });
+/** Detailed modern/classic streetcar tram with bogies, doors, window pillars, LED displays, mirrors and Z-pantograph. */
+function tram(l: number, w: number, h: number) {
+  const b = new B();
+  // Undercarriage & 2 bogies with steel wheelsets
+  b.box(0, 0.26, 0, w * 0.78, 0.48, l * 0.92, dark);
+  for (const bz of [-l * 0.29, l * 0.29]) {
+    b.box(0, 0.18, bz, w * 0.88, 0.44, 2.7, '#222427');
+    for (const wz of [-0.85, 0.85]) for (const sx of [-w * 0.43, w * 0.43]) b.wheel(sx, 0.34, bz + wz, 0.33, 0.16, '#34373b', '#8d9297');
   }
-  // visible wheels on both sides so buses read as road vehicles
-  const axles = artic ? [-l * 0.35, l * 0.02, l * 0.34] : [-l * 0.3, l * 0.3];
-  for (const az of axles) for (const sx of [-1.24, 1.24]) b.box(sx, 0.04, az, 0.28, 0.86, 0.92, '#1a1c1e');
-  b.box(0, 1.32, -l / 2 - 0.02, 2.32, 1.36, 0.12, glass, { dz: 0.14 });
-  b.box(0, 2.58, -l / 2 + 0.04, 1.75, 0.3, 0.1, '#f5a623', { glow: 1 });
-  for (const s of [-0.9, 0.9]) b.box(s, 0.75, -l / 2 - 0.06, 0.36, 0.26, 0.12, '#fff', { glow: 2 }).box(s, 0.9, l / 2 + 0.05, 0.32, 0.36, 0.1, '#a00', { glow: 3 });
+  // Lower tinted body skirt + upper white/cream cabin + tapered roof shroud
+  b.box(0, 0.52, 0, w, 0.88, l * 0.96, '#ffffff', { tint: 0.92, tz: 0.15 });
+  b.box(0, 1.40, 0, w, h - 1.65, l * 0.95, '#f0eee8', { tint: 0.18, tz: 0.22 });
+  b.box(0, h - 0.28, 0, w * 0.96, 0.34, l * 0.92, '#dfe0dc', { tx: 0.34, tz: 0.35 });
+  // Lower bumper & anti-climber skirt at front and rear
+  b.box(0, 0.34, -l / 2 + 0.04, w * 0.96, 0.42, 0.32, '#272a2e', { tx: 0.08 });
+  b.box(0, 0.34, l / 2 - 0.04, w * 0.96, 0.42, 0.32, '#272a2e', { tx: 0.08 });
+  b.box(0, 0.42, -l / 2 - 0.24, 0.28, 0.22, 0.42, '#44484d');
+  // Continuous side window glazing + vertical window pillars + 3 framed passenger doors
+  b.box(0, 1.44, 0, w + 0.04, 1.24, l * 0.88, glass, { glow: 1 });
+  const bays = 8;
+  for (let i = 0; i <= bays; i++) {
+    const pz = -l * 0.41 + (i / bays) * l * 0.82;
+    b.box(0, 1.42, pz, w + 0.08, 1.28, 0.14, '#e6e4de', { tint: 0.18 });
+  }
+  // 3 double passenger doors with full-height dark frames and tall glazing
+  for (const dz of [-l * 0.27, 0, l * 0.27]) {
+    b.box(0, 0.62, dz, w + 0.06, 2.08, 1.38, '#2a2e33');
+    b.box(0, 0.78, dz, w + 0.09, 1.82, 1.22, glass, { glow: 1 });
+    b.box(0, 0.62, dz, w + 0.11, 2.08, 0.08, '#202327');
+  }
+  // Front & rear raked windshields, LED route displays, side mirrors & light clusters
+  b.box(0, 1.26, -l / 2 + 0.04, w * 0.86, 1.48, 0.16, glass, { glow: 1, dz: 0.22 });
+  b.box(0, 1.32, l / 2 - 0.04, w * 0.84, 1.36, 0.14, glass, { glow: 1, dz: -0.16 });
+  b.box(0, 2.74, -l / 2 + 0.18, w * 0.68, 0.28, 0.12, '#f5a623', { glow: 1 });
+  b.box(w / 2 + 0.03, 2.52, -l * 0.34, 0.06, 0.22, 1.05, '#f5a623', { glow: 1 });
+  // Side mirrors on cab
+  for (const sx of [-1, 1]) {
+    b.box(sx * (w / 2 + 0.16), 2.15, -l / 2 + 0.45, 0.26, 0.06, 0.06, '#23262a');
+    b.box(sx * (w / 2 + 0.27), 1.92, -l / 2 + 0.42, 0.08, 0.38, 0.18, '#23262a');
+  }
+  // Headlights, fog lamps, top markers & rear brake/tail lamps
+  for (const sx of [-w * 0.33, w * 0.33]) {
+    b.box(sx, 0.92, -l / 2 - 0.06, 0.34, 0.24, 0.12, '#fff', { glow: 2 });
+    b.box(sx * 0.82, 0.62, -l / 2 - 0.06, 0.22, 0.14, 0.10, '#ffe8b0', { glow: 2 });
+    b.box(sx, 0.96, l / 2 + 0.06, 0.34, 0.28, 0.12, '#b00', { glow: 3 });
+  }
+  b.box(0, h - 0.12, -l / 2 + 0.28, 0.4, 0.12, 0.12, '#fff', { glow: 2 });
+  // Roof equipment: AC pods, resistor bank, side roof skirts & detailed Z-pantograph
+  b.box(-w * 0.40, h - 0.02, 0, 0.12, 0.26, l * 0.84, '#d2d4d0', { tint: 0.2 });
+  b.box(w * 0.40, h - 0.02, 0, 0.12, 0.26, l * 0.84, '#d2d4d0', { tint: 0.2 });
+  b.box(0, h + 0.02, -l * 0.26, w * 0.62, 0.32, 2.4, '#8b9094', { tx: 0.12, tz: 0.15 });
+  b.box(0, h + 0.02, l * 0.06, w * 0.58, 0.28, 3.2, '#7c8185', { tx: 0.1, tz: 0.12 });
+  b.box(0, h + 0.02, l * 0.30, w * 0.56, 0.26, 2.0, '#858a8e', { tx: 0.1, tz: 0.12 });
+  const py = h + 0.06, pz = -l * 0.10;
+  b.box(0, py, pz, 1.05, 0.14, 1.35, '#3b3f44');
+  for (const ix of [-0.42, 0.42]) for (const iz of [-0.52, 0.52]) b.box(ix, py + 0.12, pz + iz, 0.12, 0.14, 0.12, '#8b3a2b');
+  b.box(0, py + 0.22, pz + 0.36, 0.14, 0.62, 0.14, '#363a3f', { dz: -0.78 });
+  b.box(0, py + 0.82, pz - 0.42, 0.12, 0.56, 0.12, '#363a3f', { dz: 0.52 });
+  b.box(0, py + 1.36, pz + 0.04, 1.82, 0.09, 0.10, '#2a2e33');
+  b.box(0, py + 1.36, pz + 0.22, 1.82, 0.09, 0.10, '#2a2e33');
+  return b;
+}
+/** Detailed city bus (standard, articulated or shuttle) with octagonal wheels, window pillars, doors, mirrors & AC unit. */
+function bus(l: number, artic: boolean, tint: number) {
+  const b = new B(), seg = artic ? [[-l * 0.21, l * 0.56], [l * 0.295, l * 0.39]] : [[0, l]];
+  if (artic) {
+    // Ribbed accordion bellows joint
+    b.box(0, 0.52, l * 0.085, 2.28, 2.38, 1.28, '#26292d');
+    for (let k = -2; k <= 2; k++) b.box(0, 0.50, l * 0.085 + k * 0.24, 2.38, 2.44, 0.08, '#34383e');
+  }
+  for (const [z, L] of seg) {
+    b.box(0, 0.30, z, 2.28, 0.52, L * 0.95, dark);
+    b.box(0, 0.66, z, 2.54, 2.24, L, white, { tint: 0, tz: 0.14, dz: 0.06 });
+    b.box(0, 0.72, z, 2.59, 0.78, L * 1.002, '#ffffff', { tint });
+    // Glazing band + vertical window mullions
+    b.box(0, 1.54, z, 2.61, 0.98, L * 0.92, glass, { glow: 1 });
+    const nPil = Math.max(3, Math.round(L / 2.1));
+    for (let i = 0; i <= nPil; i++) {
+      const pz = z - L * 0.44 + (i / nPil) * L * 0.88;
+      b.box(0, 1.52, pz, 2.64, 1.02, 0.12, '#e8e6e0');
+    }
+    // Roof fairing + AC pod + roof hatch
+    b.box(0, 2.90, z, 2.34, 0.22, L * 0.90, '#ffffff', { tint: tint * 0.85, tx: 0.22, tz: 0.18 });
+    b.box(0, 3.10, z + L * 0.06, 1.52, 0.32, L * 0.28, '#8a8e92', { tx: 0.16, tz: 0.16 });
+    b.box(0, 3.12, z - L * 0.22, 0.78, 0.08, 0.78, '#c5c8cb');
+  }
+  // Passenger doors on the right (+X) curb side
+  const doors = artic ? [-l * 0.41, -l * 0.05, l * 0.24] : l > 10 ? [-l * 0.37, l * 0.02] : [-l * 0.30];
+  for (const dz of doors) {
+    b.box(1.27, 0.56, dz, 0.10, 2.02, 1.24, '#24272b');
+    b.box(1.30, 0.70, dz, 0.08, 1.78, 1.08, glass, { glow: 1 });
+    b.box(1.32, 0.56, dz, 0.06, 2.02, 0.06, '#1e2024');
+  }
+  // Wheel arch cutouts & octagonal wheels with metallic hubs
+  const axles = artic ? [-l * 0.35, l * 0.01, l * 0.34] : [-l * 0.30, l * 0.30];
+  for (const az of axles) {
+    b.box(0, 0.38, az, 2.60, 0.66, 1.18, '#16181a');
+    for (const sx of [-1.18, 1.18]) b.wheel(sx, 0.48, az, 0.48, 0.30);
+  }
+  // Front bumper, radiator grille, raked windshield, LED route board & mirrors
+  b.box(0, 0.38, -l / 2 - 0.04, 2.52, 0.38, 0.24, '#25282c', { tx: 0.06 });
+  b.box(0, 0.80, -l / 2 - 0.03, 1.45, 0.42, 0.08, '#1c1f23');
+  b.box(0, 1.30, -l / 2 - 0.01, 2.34, 1.38, 0.14, glass, { glow: 1, dz: 0.16 });
+  b.box(0, 2.58, -l / 2 + 0.06, 1.76, 0.30, 0.10, '#f5a623', { glow: 1 });
+  b.box(1.31, 2.38, -l * 0.22, 0.05, 0.22, 0.96, '#f5a623', { glow: 1 });
+  for (const sx of [-1, 1]) {
+    b.box(sx * 1.42, 2.28, -l / 2 + 0.22, 0.28, 0.06, 0.06, '#23262a');
+    b.box(sx * 1.54, 2.04, -l / 2 + 0.18, 0.08, 0.40, 0.16, '#23262a');
+  }
+  // Rear bumper, engine louvres, rear window & light clusters
+  b.box(0, 0.40, l / 2 + 0.03, 2.52, 0.36, 0.20, '#25282c');
+  b.box(0, 0.92, l / 2 + 0.02, 1.60, 0.56, 0.08, '#32363b');
+  b.box(0, 1.72, l / 2 + 0.02, 2.05, 0.78, 0.08, glass, { glow: 1 });
+  for (const s of [-0.94, 0.94]) {
+    b.box(s, 0.76, -l / 2 - 0.07, 0.38, 0.24, 0.12, '#fff', { glow: 2 });
+    b.box(s, 0.92, l / 2 + 0.06, 0.28, 0.44, 0.10, '#b00', { glow: 3 });
+  }
+  return b;
+}
+/** Detailed 3D passenger car (sedan/hatchback) for close-up street traffic. Forward is -Z. */
+function car() {
+  const b = new B();
+  // Undercarriage & lower body with tapered hood/trunk
+  b.box(0, 0.22, 0, 1.64, 0.24, 4.10, dark);
+  b.box(0, 0.34, 0, 1.82, 0.54, 4.36, '#ffffff', { tint: 1, tx: 0.08, tz: 0.12 });
+  // Sculpted cabin / greenhouse + dark window bands
+  b.box(0, 0.86, 0.16, 1.54, 0.54, 2.18, '#ffffff', { tint: 1, tx: 0.16, tz: 0.36 });
+  b.box(0, 0.90, 0.16, 1.56, 0.42, 1.92, glass, { glow: 1, tx: 0.14, tz: 0.30 });
+  b.box(0, 0.88, -0.82, 1.44, 0.46, 0.14, glass, { glow: 1, dz: 0.28 });
+  b.box(0, 0.88, 1.14, 1.40, 0.44, 0.14, glass, { glow: 1, dz: -0.22 });
+  // Bumpers, front grille & side mirrors
+  b.box(0, 0.26, -2.18, 1.76, 0.24, 0.16, '#23262a', { tx: 0.06 });
+  b.box(0, 0.26, 2.18, 1.76, 0.24, 0.16, '#23262a', { tx: 0.06 });
+  b.box(0, 0.52, -2.18, 0.86, 0.20, 0.08, '#1a1d21');
+  for (const sx of [-1, 1]) b.box(sx * 0.96, 0.92, -0.58, 0.16, 0.10, 0.12, '#ffffff', { tint: 1 });
+  // 4 octagonal wheels with silver hubs
+  for (const az of [-1.32, 1.32]) for (const sx of [-0.84, 0.84]) b.wheel(sx, 0.33, az, 0.33, 0.22);
+  // Dual headlights & dual taillights
+  for (const sx of [-0.62, 0.62]) {
+    b.box(sx, 0.58, -2.20, 0.30, 0.14, 0.08, '#fff', { glow: 2 });
+    b.box(sx, 0.60, 2.20, 0.32, 0.15, 0.08, '#b00', { glow: 3 });
+  }
+  return b;
+}
+/** Detailed 3D delivery van / box truck for close-up street traffic. Forward is -Z. */
+function truck() {
+  const b = new B();
+  b.box(0, 0.30, 0, 1.92, 0.36, 6.40, dark);
+  // Tinted cab in front (-Z)
+  b.box(0, 0.52, -2.25, 2.08, 1.62, 1.85, '#ffffff', { tint: 1, tx: 0.08, tz: 0.14, dz: 0.06 });
+  b.box(0, 1.24, -3.14, 1.92, 0.78, 0.12, glass, { glow: 1, dz: 0.14 });
+  b.box(0, 1.28, -2.25, 2.12, 0.66, 1.35, glass, { glow: 1 });
+  b.box(0, 0.66, -3.20, 1.25, 0.42, 0.08, '#1d2024');
+  b.box(0, 0.34, -3.22, 2.12, 0.26, 0.18, '#25282c');
+  for (const sx of [-1, 1]) b.box(sx * 1.16, 1.56, -2.62, 0.10, 0.30, 0.14, '#23262a');
+  // White/cream cargo box behind cab (+Z)
+  b.box(0, 0.72, 0.92, 2.20, 1.96, 4.42, '#eceae4', { tx: 0.04, tz: 0.04 });
+  b.box(0, 2.66, 0.92, 2.12, 0.08, 4.32, '#d6d4ce');
+  b.box(0, 0.42, 3.14, 2.16, 0.24, 0.14, '#25282c');
+  // 4 octagonal wheels
+  for (const az of [-2.18, 1.72]) for (const sx of [-0.98, 0.98]) b.wheel(sx, 0.42, az, 0.42, 0.28);
+  // Dual headlights & taillights
+  for (const sx of [-0.76, 0.76]) {
+    b.box(sx, 0.64, -3.24, 0.34, 0.18, 0.10, '#fff', { glow: 2 });
+    b.box(sx, 0.60, 3.18, 0.32, 0.20, 0.10, '#b00', { glow: 3 });
+  }
   return b;
 }
 function airliner(L: number, span: number, r: number, engines: number, o: { tProp?: boolean; tTail?: boolean; hump?: boolean } = {}) {
@@ -80,17 +245,17 @@ function fishing() { const b = new B(); hull(b, 24, 7, 2.6, '#2d5f6e', 0.3); b.b
 function heli() { const b = new B(); b.tube(0, [[-5, 0.2, 2], [-4, 1.1, 2.1], [-1.5, 1.5, 2.4], [1.5, 1.3, 2.5], [3, 0.5, 2.9], [8, 0.18, 3.2]], 8, (i) => (i === 1 ? glass : '#e7e4dc'), { tint: (i) => (i > 2 ? 0.8 : 0.2) }); b.fin([[0, 3.1, 6.8], [0, 4.8, 8], [0, 4.8, 8.6], [0, 2.8, 8.2]], '#ddd', 1); b.box(0, 3.8, 0, 0.4, 0.8, 0.4, dark); b.box(0, 4.5, 0, 0.35, 0.1, 13.5, '#50555a').box(0, 4.5, 0, 13.5, 0.1, 0.35, '#50555a'); for (const s of [-1.1, 1.1]) b.box(s, 0.2, -0.5, 0.2, 0.2, 5.5, dark).box(s, 0.3, -1.5, 0.15, 0.9, 0.15, dark).box(s, 0.3, 1, 0.15, 0.9, 0.15, dark); b.box(0, 1.1, 0, 0.5, 0.3, 0.5, '#f33', { glow: 6 }); return b; }
 function ga() { const b = new B(); b.tube(0, [[-4, 0.25, 1.4], [-3.6, 0.6, 1.5], [-1, 0.75, 1.8], [1, 0.55, 1.8], [4.2, 0.14, 1.9]], 7, white, { tint: (i) => (i > 1 ? 0.5 : 0) }); for (const s of [-1, 1]) b.flat(s > 0 ? [[0, 2.5, -1.3], [0, 2.5, 0.3], [5.4, 2.7, 0.2], [5.4, 2.7, -1]] : [[0, 2.5, -1.3], [-5.4, 2.7, -1], [-5.4, 2.7, 0.2], [0, 2.5, 0.3]], 0.15, '#e8e6df'); b.flat([[-1.7, 2, 3.4], [-1.7, 2, 4.2], [1.7, 2, 4.2], [1.7, 2, 3.4]], 0.1, '#e8e6df'); b.fin([[0, 1.9, 3], [0, 3.4, 4], [0, 3.4, 4.4], [0, 1.9, 4.3]], white, 1); b.box(0, 1.35, -4.1, 1.9, 0.1, 0.1, dark); b.box(0, 2.8, 0, 0.3, 0.2, 0.3, '#f33', { glow: 6 }); return b; }
 export const MODELS: Record<string, { geo: THREE.BufferGeometry; len: number }> = Object.fromEntries(Object.entries({
-  subway: [railcar(20, 3, 3.7, '#c9cccd', 'stripe'), 20], trolley: [railcar(17, 2.5, 3.5, '#ffffff', 'full', '#dfe0dc', true), 17], coach: [railcar(25.5, 3.1, 4.7, '#b4b8ba', 'stripe'), 25.5],
+  subway: [railcar(20, 3, 3.7, '#c9cccd', 'stripe'), 20], trolley: [tram(17, 2.5, 3.5), 17], coach: [railcar(25.5, 3.1, 4.7, '#b4b8ba', 'stripe'), 25.5],
   loco: [(() => { const b = new B(); b.box(0, 0.4, 0, 2.7, 1, 17.5, dark); b.box(0, 1.3, 0.8, 3.05, 3.1, 16, '#b9b6c2', { tint: 0.55 }); b.box(0, 1.3, -8.2, 3.05, 2.4, 2.4, '#80276C', { tint: 0.6, tz: 0.5, dz: 0.5 }); b.box(0, 3, -7.2, 2.8, 0.9, 1.2, glass); b.box(0, 4.4, 2, 1.8, 0.4, 8, '#6f6f73'); b.box(0, 4.8, 3.5, 0.2, 1.0, 0.2, '#3a3e42', { dz: -0.5 }); b.box(0, 5.75, 3.0, 1.8, 0.12, 0.22, '#2d3135'); for (const s of [-0.9, 0.9]) b.box(s, 1.6, -9.4, 0.4, 0.3, 0.2, '#fff', { glow: 2 }); return b; })(), 18.5],
-  bus: [bus(12.2, false, 1), 12.2], artic: [bus(18.3, true, 1), 18.3], shuttle: [bus(8, false, 0.9), 8], ferry: [ferry(), 30],
+  bus: [bus(12.2, false, 1), 12.2], artic: [bus(18.3, true, 1), 18.3], shuttle: [bus(8, false, 0.9), 8], ferry: [ferry(), 30], car: [car(), 4.45], truck: [truck(), 6.8],
   narrow: [airliner(39, 35, 1.95, 2), 39], wide: [airliner(64, 60, 3, 2), 64], quad: [airliner(71, 66, 3.1, 4, { hump: true }), 71], regional: [airliner(32, 27, 1.4, 2, { tTail: true }), 32], prop: [airliner(22, 27, 1.2, 2, { tProp: true }), 22], bizjet: [airliner(20, 19, 1.05, 2, { tTail: true }), 20], ga: [ga(), 9], heli: [heli(), 13],
   container: [container(), 100], tanker: [tanker(), 100], cruise: [cruise(), 100], tug: [tug(), 28], sail: [sail(), 14], boat: [boat(), 20], fishing: [fishing(), 24],
 } as Record<string, [B, number]>).map(([k, [b, l]]) => [k, { geo: b.build(), len: l }]));
 
-const VS = COMMON_VERT + /* glsl */ `attribute vec4 col; attribute float glow; attribute vec3 iTint; attribute vec2 iState; varying vec3 vW; varying vec3 vN; varying vec4 vC; varying float vG; varying vec3 vT; varying vec2 vS;
-void main(){ vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(instanceMatrix)*normal); vC=col; vG=glow; vT=iTint; vS=iState; gl_Position=projectionMatrix*viewMatrix*w; }`;
-const FS = COMMON_FRAG + /* glsl */ `varying vec3 vW; varying vec3 vN; varying vec4 vC; varying float vG; varying vec3 vT; varying vec2 vS; uniform float uGhost;
-void main(){ vec3 N=normalize(vN); vec3 alb=mix(vC.rgb,vC.rgb*vT,vC.a); float g=floor(vG+.5); vec3 c=lit(alb,N,vW,mix(.7,1.,N.y*.5+.5)); vec3 V=normalize(cameraPosition-vW); vec3 R=reflect(-V,N); c+=sky(vec3(R.x,abs(R.y),R.z))*(g==1.?.28:.05)*pow(1.-max(dot(N,V),0.),2.)+uSunCol*pow(max(dot(R,uSunDir),0.),40.)*.12;
+const VS = COMMON_VERT + /* glsl */ `attribute vec4 col; attribute float glow; attribute vec3 iTint; attribute vec2 iState; varying vec3 vW; varying vec3 vN; varying vec4 vC; varying float vG; varying vec3 vT; varying vec2 vS; varying float vLy;
+void main(){ vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(instanceMatrix)*normal); vC=col; vG=glow; vT=iTint; vS=iState; vLy=position.y; gl_Position=projectionMatrix*viewMatrix*w; }`;
+const FS = COMMON_FRAG + /* glsl */ `varying vec3 vW; varying vec3 vN; varying vec4 vC; varying float vG; varying vec3 vT; varying vec2 vS; varying float vLy; uniform float uGhost;
+void main(){ vec3 N=normalize(vN); vec3 alb=mix(vC.rgb,vC.rgb*vT,vC.a); float g=floor(vG+.5); float ao=mix(.64,1.,N.y*.5+.5)*mix(.76,1.,smoothstep(0.,1.1,vLy)); vec3 c=lit(alb,N,vW,ao); vec3 V=normalize(cameraPosition-vW); vec3 R=reflect(-V,N); float fr=pow(1.-max(dot(N,V),0.),2.4); c+=sky(vec3(R.x,abs(R.y),R.z))*(g==1.?.42:.09)*fr+uSunCol*pow(max(dot(R,uSunDir),0.),56.)*(g==1.?.38:.16)*(1.-uCloud);
   c+=vT*vC.a*.10*(uSkyCol+.05); float L=uLamps; if(g==1.) c+=vec3(1.,.80,.50)*L*1.35; else if(g==7.) c+=vec3(1.,.78,.48)*L*1.5; else if(g==2.) c+=vec3(1.,.95,.82)*(L*7.+.25); else if(g==3.) c+=vec3(1.,.05,.02)*(L*3.+.1); else if(g==4.) c+=vec3(1.,.05,.04)*(L*6.+.3); else if(g==5.) c+=vec3(.1,1.,.3)*(L*5.+.3); else if(g==6.){ float s=smoothstep(.9,1.,sin(uTime*5.+vS.x*40.)); c+=vec3(1.,.9,.85)*s*(L*14.+2.); }
   c+=alb*L*.10*vC.a*vT; c+=(vec3(1.,.90,.62)*.9+c*.25)*vS.y*pow(1.-max(dot(N,V),0.),2.2);
   if(uGhost>.5){ float f=pow(1.-max(dot(N,V),0.),1.4); gl_FragColor=vec4(vT*(.40+.7*f)*(1.+uLamps*.35+uXray*1.4),(.26+.4*f)*(1.+uXray)); return; }

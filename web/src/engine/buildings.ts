@@ -32,22 +32,84 @@ void main(){
   wall=mix(vec3(dot(wall,vec3(.333))),wall,.92); wall*=.92+.18*r3;
   float up=N.y, spec=0.; vec3 alb; vec3 emit=vec3(0.); float ao=1.;
   if(up>.32){ alb=roof*(.9+.2*r3); float pitched=1.-smoothstep(.93,.985,up); alb*=.94+.1*noise(vP.xz*.07+r);
-    if(pitched>.5&&px<.5) alb*=.93+.09*step(.5,fract(vP.y*3.2));
-    if(pitched<.5&&st!=0&&st!=8){ float g=h21(floor(vP.xz/5.)+r*91.); alb=mix(alb,alb*.72,step(.94,g)*smoothstep(3.,.8,px)); } ao=1.;
+    float rMicro=smoothstep(.7,.1,px);
+    if(pitched>.5&&rMicro>.001){
+      float row=vP.y*3.4, ri=floor(row), rf=fract(row);
+      float seam=fract((vP.x+vP.z)*1.8+ri*.5);
+      float tile=(.88+.14*smoothstep(.08,.22,rf))*(.93+.09*smoothstep(.06,.14,seam));
+      alb*=mix(1.,tile,rMicro*pitched);
+    }
+    if(pitched<.5&&st!=0&&st!=8){
+      float g=h21(floor(vP.xz/5.)+r*91.); alb=mix(alb,alb*.72,step(.94,g)*smoothstep(3.,.8,px));
+      if(rMicro>.001) alb*=mix(1.,.94+.12*noise(vP.xz*1.2),rMicro);
+    } ao=1.;
   } else if(uMode>1.5&&uFarSimple>.5){
     alb=wall; ao=mix(.58,1.,smoothstep(-1.,9.,vH));
     if(wf>.01&&uLamps>.02&&vH>0.&&vH<H-.5){ float band=step(.35,fract(vH/fh)); emit+=mix(vec3(1.,.72,.42),vec3(.88,.92,1.),step(.5,r2))*wf*wfh*band*uLamps*(.16+.34*r3); }
   } else {
     ${'' /* the facade tangent comes from a quantized bearing, so windows hold still however noisy the derivative normal is */}
     float th=floor(atan(N.x,-N.z)*162.97466+.5)/162.97466; vec2 tq=vec2(cos(th),sin(th)); float u=dot(vP.xz,tq); float v=vH; alb=wall;
+    float wMicro=smoothstep(.65,.08,px);
+    if(wMicro>.001){
+      if(st==1||st==2){
+        float by=v*4.2, bx=u*2.1+floor(by)*.5;
+        float mort=smoothstep(.06,.16,fract(by))*smoothstep(.05,.13,fract(bx));
+        alb*=mix(1.,mix(.82,1.03,mort)*(.96+.08*h21(floor(vec2(bx,by))+r*19.)),wMicro*.85);
+      } else if(st==3||st==7){
+        float sy=v*(v<4.?.95:.65), sx=u*(v<4.?.55:.42)+floor(sy)*.5;
+        float jnt=smoothstep(.03,.09,fract(sy))*smoothstep(.02,.07,fract(sx));
+        alb*=mix(1.,mix(.80,1.02,jnt)*(.96+.08*noise(vec2(u,v)*.8)),wMicro*.85);
+      } else if(st!=5){
+        alb*=mix(1.,.94+.12*noise(vec2(u,v)*1.35+r*7.),wMicro);
+      }
+    }
+    ${'' /* ground-floor stone plinth & belt course on urban facades */}
+    if((st==1||st==2||st==3||st==7||st==9)&&H>6.){
+      if(v<.95) alb*=mix(.76,.92,smoothstep(.0,.95,v));
+      float belt=1.-smoothstep(.04,.18,abs(v-fh*1.04));
+      alb*=1.+.10*belt*smoothstep(.9,.15,px);
+      float beltSh=1.-smoothstep(.0,.22,abs(v-fh*1.04+.16));
+      alb*=1.-.14*beltSh*smoothstep(.9,.15,px);
+    }
     float win=0., lum=0., id=0.; float top=step(v,H-.5);
     if(wf>.01&&v>0.){
       float fu=u/ww, fv=v/fh; vec2 ce=floor(vec2(fu,fv)); vec2 fr=fract(vec2(fu,fv))-.5; float ax=px/ww, ay=px/fh; float lod=smoothstep(.95,.34,max(ax,ay*.8)), lodF=smoothstep(1.25,.5,ay);
       float wx=smoothstep(wf*.5+ax*.5,wf*.5-ax*.5,abs(fr.x)), wy=smoothstep(wfh*.5+ay*.5,wfh*.5-ay*.5,abs(fr.y-.04)); if(st==5&&r2<.4) wx=1.; if(st==4&&r2>.6) wx=1.;
       ${'' /* too far to resolve windows, a facade still shows its floors as bands of glazing */}
       win=mix(mix(wf*wfh*.92,wy*wf*.96,lodF),wx*wy,lod)*top; id=h21(ce+vec2(r*311.,floor(th*20.)));
-      vec3 gl=mix(vec3(.13,.15,.17),vec3(.26,.31,.35),r3); alb=mix(alb,mix(gl,wall*.55,glass*.35),win*(.86));
-      if(st!=5&&px<.45&&lod>.5) alb*=1.-.18*smoothstep(wf*.5+.06,wf*.5,abs(fr.x))*smoothstep(wfh*.5+.02,wfh*.5+.10,-(fr.y-.04)+.02)*(1.-win);
+      vec3 gl=mix(vec3(.13,.15,.17),vec3(.26,.31,.35),r3);
+      ${'' /* subtle blind/interior depth gradient inside the pane */}
+      float blind=smoothstep(-.15,.22,fr.y-.04)*step(.42,fract(id*11.3));
+      vec3 paneCol=mix(gl,gl*1.35+vec3(.08,.07,.06),blind*.45*lod);
+      alb=mix(alb,mix(paneCol,wall*.55,glass*.35),win*(.88));
+      ${'' /* close-up window mullions, frames, deep reveals, sills & lintels */}
+      float det=smoothstep(.45,.08,px)*lod*top;
+      if(det>.001&&st!=5){
+        float dy=fr.y-.04;
+        ${'' /* outer frame & cross-mullions inside the glass */}
+        float frameX=smoothstep(wf*.5-.055,wf*.5-.025,abs(fr.x));
+        float frameY=smoothstep(wfh*.5-.055,wfh*.5-.025,abs(dy));
+        float mulV=1.-smoothstep(.018,.038,abs(fr.x));
+        float mulH=1.-smoothstep(.018,.038,abs(dy-.05));
+        float mul=max(max(frameX,frameY),max(mulV,mulH))*win;
+        vec3 fCol=mix(vec3(.82,.80,.76),vec3(.28,.27,.26),step(.65,r2));
+        alb=mix(alb,fCol,mul*.78*det);
+        ${'' /* inner top reveal shadow */}
+        float rev=smoothstep(wfh*.5-.10,wfh*.5-.01,dy)*win;
+        alb*=1.-.32*rev*det;
+        ${'' /* projecting stone sill below & lintel above */}
+        float inW=smoothstep(wf*.5+.09,wf*.5+.02,abs(fr.x));
+        float sill=inW*(1.-smoothstep(.015,.045,abs(dy+wfh*.5+.035)));
+        float sillSh=inW*(1.-smoothstep(.0,.055,abs(dy+wfh*.5+.075)));
+        alb=mix(alb,wall*1.18+vec3(.04),sill*.75*det);
+        alb*=1.-.22*sillSh*det;
+        if(st==1||st==2||st==3||st==7){
+          float lint=inW*(1.-smoothstep(.018,.05,abs(dy-wfh*.5-.045)));
+          alb=mix(alb,wall*1.12+vec3(.03),lint*.65*det);
+        }
+      } else if(st!=5&&px<.45&&lod>.5){
+        alb*=1.-.18*smoothstep(wf*.5+.06,wf*.5,abs(fr.x))*smoothstep(wfh*.5+.02,wfh*.5+.10,-(fr.y-.04)+.02)*(1.-win);
+      }
       ${'' /* who is awake: homes peak in the evening, offices in the day with a sparse late floor */}
       float hr=uHour, home=smoothstep(16.,19.5,hr)*(1.-smoothstep(21.8,25.,hr))+(1.-smoothstep(0.,1.2,hr))*.28+smoothstep(5.2,7.,hr)*(1.-smoothstep(7.5,9.5,hr))*.6, off=smoothstep(6.,8.5,hr)*(1.-smoothstep(17.5,21.5,hr))+.11;
       bool office=H>42.||st==5||st==4||st==7||st==6; float occ=office?off*.56+.06:home*.42+.03; if(st==6) occ*=.35; if(st==3) occ*=.8;
@@ -62,7 +124,8 @@ void main(){
       spec=win*(.35+glass*.5);
     }
     if(st==0&&px<.25) alb*=.95+.07*step(.5,fract(v*4.));
-    if(st==2&&v<1.4) alb*=.85; if(v>H-.7&&st!=0&&st!=8&&H>6.) alb*=1.1;
+    if(st==2&&v<1.4) alb*=.85;
+    if(v>H-.95&&st!=0&&st!=8&&H>6.){ float cLip=smoothstep(H-.55,H-.2,v), cSh=smoothstep(H-.95,H-.55,v)*(1.-cLip); alb*=1.+.14*cLip-.20*cSh; }
     ao=mix(.52,1.,smoothstep(-1.,9.,v)); if(glass>.5) ao=mix(ao,1.,.3);
   }
   if(tint==1&&H>40.&&up>.12&&up<.93&&vH>H*.72){ alb=vec3(.93,.66,.17); spec=.6; emit+=vec3(1.,.72,.28)*uLamps*.3; } ${'' /* only the curved dome is gilded */}
