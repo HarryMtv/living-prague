@@ -13,6 +13,7 @@ This folder records non-obvious architectural decisions, engine constraints, dat
 | [005](005-walking-routes-and-geolocation.md) | Walking Routes, Geolocation & Guidance | `/api/route` provider (OSRM now, own graph later), `permissions-policy: geolocation=(self)`, https-only geolocation, frame-time camera hand-over, `lb.nav.simulate()` |
 | [006](006-ground-tile-sections-det-raster-and-free-camera.md) | Ground Tile Sections, Near `det` Raster, 3D Traffic & Free Camera | `bp` vs `op` material layout (parks/grass are in `op`), `det.worker.ts` + `NearestFilter` mask, `vRel` normal precision, `Traffic3D` lane stitching, `onRoad` collision clearance, underground metro `-8 m`, `index.html` server cache |
 | [007](007-glb-landmarks-facade-atlas-and-building-grounding.md) | GLB Landmarks, Prague Facade Atlas & Building Grounding | `Landmarks` GLB loader + custom `U` shader wrapper, `cutoutTile` OBB/named cuts, `blob:` CSP for embedded textures, VRAM eviction, `uFacade` mipmapped atlas + `textureGrad`, `tile.worker.ts` `groundFloatingBuildings` + slope skirt |
+| [008](008-crime-safety-heatmap-layer.md) | Crime Safety Heatmap Layer, ČSÚ SLDB 2021 Population Join & Static `/city/` Fallback | Terrain-draped heatmap mesh (`renderOrder = 3`, `COMMON_FRAG`), `flipY = false` 512×512 `DataTexture`, pure rasterizer (`log1p`/`p98`), lazy loading + silent 404, ČSÚ ArcGIS ZSJ/grid population join, tracked static `/city/` asset serving |
 
 ## When to Add a New ADR
 

@@ -28,11 +28,22 @@ const city: Plugin = {
     // the baked tiles, kept gzipped on disk (past/, tours/ and wiki/ are relayed by the backend server)
     s.middlewares.use('/city', (req, res, next) => {
       if (/^\/(past|tours|wiki)\//.test(req.url ?? '') && !/^\/(past\/maps|tours\/tours)\.json(\?|$)/.test(req.url ?? '')) return next();
-      const p = join(tiles, (req.url ?? '').split('?')[0]);
-      const z = p + '.gz';
-      if (existsSync(z)) { res.setHeader('content-encoding', 'gzip'); res.setHeader('content-type', p.endsWith('.json') ? 'application/json' : 'application/octet-stream'); createReadStream(z).pipe(res); }
-      else if (existsSync(p) && p.includes('.')) { res.setHeader('content-type', p.endsWith('.json') ? 'application/json' : 'application/octet-stream'); createReadStream(p).pipe(res); }
-      else { res.statusCode = 404; res.end(); }
+      let raw = ''; try { raw = decodeURIComponent((req.url ?? '').split('?')[0]); } catch { res.statusCode = 400; res.end(); return; }
+      if (raw.split(/[/\\]/).includes('..')) { res.statusCode = 404; res.end(); return; }
+      const rel = normalize(raw).replace(/^[/\\]+/, '');
+      // local overrides in web/public/city (or TILES_DIR) win; tracked static city assets come next
+      const serve = (p: string) => {
+        const z = p + '.gz';
+        if (existsSync(z)) { res.setHeader('content-encoding', 'gzip'); res.setHeader('content-type', p.endsWith('.json') ? 'application/json' : 'application/octet-stream'); createReadStream(z).pipe(res); return true; }
+        if (existsSync(p) && p.includes('.')) { res.setHeader('content-type', p.endsWith('.json') ? 'application/json' : 'application/octet-stream'); createReadStream(p).pipe(res); return true; }
+        return false;
+      };
+      for (const root of [tiles, join(cityStatic, 'city')]) {
+        const p = normalize(join(root, rel));
+        if (!rel || !p.startsWith(root)) continue;
+        if (serve(p)) return;
+      }
+      res.statusCode = 404; res.end();
     });
     // the city's own pictures and film
     s.middlewares.use((req, res, next) => {

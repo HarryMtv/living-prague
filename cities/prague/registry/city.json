@@ -136,5 +136,28 @@
       "result": "Baked per-vertex building ages across near/mid/far LOD tiles (years/meta.json, 1790–2026) powering the Time panel year slider"
     },
     "limitations": "Buildings without a recorded construction year remain visible at all years."
+  },
+  {
+    "id": "prague-crime-heatmap",
+    "name": "Prague Safety Heatmap (Policie ČR monthly grid + ČSÚ SLDB 2021 population)",
+    "provider": "Policie ČR & Český statistický úřad (ČSÚ)",
+    "category": "geodata",
+    "docs": "https://geodata.csu.gov.cz/server/rest/services",
+    "endpoint": "https://geodata.csu.gov.cz/server/rest/services/Hosted/CISZSJ/FeatureServer/46",
+    "dataType": "Static baked JSON (/city/crime/data.json) from a 13-month Policie ČR grid CSV joined with ČSÚ SLDB 2021 ZSJ polygons & 1 km population grid",
+    "coverage": "Greater Prague (2,616 grid cells, 10/2025–10/2026, 12 offense classes)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "bake-time only (tracked static JSON, no live polling)",
+    "updateFrequency": "manual re-bake when a new CSV is provided",
+    "observedLatency": null,
+    "license": "Policie ČR open data; ČSÚ SLDB 2021 statistical data terms",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-30",
+      "result": "Baked 2,616 cells across Prague with ČSÚ SLDB 2021 population joined via ZSJ polygons and 1 km grid fallback"
+    },
+    "limitations": "Aggregated statistical overview; incident coordinates are anonymized grid centroids and the data is not a live emergency feed."
   }
 ]

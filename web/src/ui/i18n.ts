@@ -299,6 +299,44 @@ const CS: Record<string, string> = {
   'Walking': 'Pěšky',
   'to go': 'zbývá',
 
+  // Safety heatmap layer, filter bar & cell card
+  'Safety heatmap': 'Bezpečnostní mapa',
+  'Safety heatmap filters': 'Filtry bezpečnostní mapy',
+  'Crime & safety overview': 'Přehled kriminality a bezpečnosti',
+  'Crime cell': 'Buňka kriminality',
+  'Harm Index': 'Index škod',
+  'Per 1,000': 'Na 1 000 obyv.',
+  'Raw count': 'Počet případů',
+  'Metric': 'Metrika',
+  'Severity-weighted score': 'Skóre vážené závažností',
+  'Harm Index per 1,000 residents (smoothed)': 'Index škod na 1 000 obyvatel (vyhlazený)',
+  'Unweighted incident count': 'Nevážený počet případů',
+  'Preset': 'Předvolba',
+  'Crimes (excl. minor)': 'Trestná činnost (bez přestupků)',
+  'All incidents': 'Všechny případy',
+  'Property & theft': 'Majetek a krádeže',
+  'Violent & safety': 'Násilí a bezpečnost',
+  'Minor offenses': 'Přestupky',
+  'Categories': 'Kategorie',
+  'Offense classes': 'Druhy trestné činnosti',
+  'Show filters': 'Zobrazit filtry',
+  'Hide filters': 'Skrýt filtry',
+  'Show categories': 'Zobrazit kategorie',
+  'Hide categories': 'Skrýt kategorie',
+  'Lower': 'Nižší',
+  'Higher': 'Vyšší',
+  'statistical overview': 'statistický přehled',
+  'Statistical overview of reported incidents, not live safety guidance.': 'Statistický přehled nahlášených případů, nejde o aktuální bezpečnostní doporučení.',
+  'Residents (est.)': 'Obyvatelé (odhad)',
+  'Uninhabited or outside Prague': 'Neobydlené nebo mimo Prahu',
+  'Per 1,000 residents': 'Na 1 000 obyvatel',
+  'Harm Index per 1,000': 'Index škod na 1 000',
+  'In selection': 'Ve výběru',
+  'Percentile': 'Percentil',
+  '6-month trend': 'Trend za 6 měsíců',
+  'By offense': 'Podrobný rozpis',
+  'No incidents in this selection.': 'V této volbě nejsou žádné případy.',
+
   // Free camera & controls mode
   'Camera & controls (beta)  F / G': 'Kamera a ovládání (beta)  F / G',
   'Camera & controls (beta)': 'Kamera a ovládání (beta)',
@@ -328,6 +366,27 @@ const CS: Record<string, string> = {
 export function t(s: string): string {
   if (current === 'en') return s;
   return CS[s] ?? s;
+}
+
+/** Policie ČR publishes offense classes in Czech; show them in Czech always, and in English in EN mode. */
+const CRIME_CLASS_EN: Record<string, string> = {
+  'Přestupky': 'Minor offenses',
+  'Jiná majetková': 'Other property',
+  'Krádeže': 'Theft',
+  'Krádeže vloupáním': 'Burglary',
+  'Podvody': 'Fraud',
+  'Obecně nebezpečná': 'Public endangerment',
+  'Násilná': 'Violent crimes',
+  'Toxikománie': 'Drug offenses',
+  'Dopravní nehody': 'Traffic accidents',
+  'Požáry výbuchy': 'Fires & explosions',
+  'Extremismus': 'Extremism',
+  'Zbraně': 'Weapons',
+};
+
+/** Localized label for one of the 12 baked Policie ČR offense classes. */
+export function crimeClassLabel(raw: string): string {
+  return current === 'en' ? (CRIME_CLASS_EN[raw] ?? raw) : raw;
 }
 
 /** Localized city title (e.g. Living Prague -> Živá Praha in Czech). */

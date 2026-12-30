@@ -37,6 +37,22 @@ describe('rendering & engine invariants', () => {
     expect(src).toMatch(/under\s*=\s*t\.kind\s*!==\s*['"]lightrail['"]/);
   });
 
+  it('crime heatmap uses COMMON_FRAG, REFLCLIP, fog, depthWrite false, renderOrder 3 and flipY false', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'web/src/live/crime.ts'), 'utf8');
+    expect(src).toContain('COMMON_FRAG');
+    expect(src).toContain('REFLCLIP');
+    expect(src).toContain('fog(');
+    expect(src).toMatch(/depthWrite:\s*false/);
+    expect(src).toMatch(/renderOrder\s*=\s*3\b/);
+    expect(src).toContain('polygonOffset: true');
+    expect(src).toContain('flipY = false');
+    expect(src).toMatch(/COMMON_FRAG[\s\S]{0,700}uNight/);
+    expect(src).not.toMatch(/flat varying/);
+    expect(src).not.toMatch(/exp2\(/);
+    const layers = fs.readFileSync(path.join(ROOT, 'web/src/live/layers.ts'), 'utf8');
+    expect(layers).toMatch(/id:\s*'crime-heatmap'[^}]*group:\s*'City life'[^}]*on:\s*false/);
+  });
+
   it('facade atlas uses continuous textureGrad to prevent 1-px seams at window boundaries', () => {
     const src = fs.readFileSync(path.join(ROOT, 'web/src/engine/buildings.ts'), 'utf8');
     expect(src).toContain('textureGrad(uFacade');
