@@ -308,28 +308,29 @@ function addCurvedWindow(
   }
 }
 
-/** Check whether a point on a tube's outer skin at height yMid is unobstructed by neighboring tubes. */
-function isPointExposed(tubeIdx: number, angleRad: number, yMid: number): boolean {
+/** Check whether a point on a tube's outer skin is unobstructed by any neighboring tube reaching above yMin. */
+function isPointExposed(tubeIdx: number, angleRad: number, yMin: number): boolean {
   const t = TUBES[tubeIdx];
   const px = t.x + Math.cos(angleRad) * (t.r + 0.14);
   const pz = t.z + Math.sin(angleRad) * (t.r + 0.14);
   for (let j = 0; j < TUBES.length; j++) {
     if (j === tubeIdx) continue;
     const o = TUBES[j];
-    if (o.h < yMid + 0.4) continue;
+    // Any neighbor whose top rises above the window bottom sill y0 clips the window
+    if (o.h < yMin + 0.05) continue;
     const d = Math.hypot(px - o.x, pz - o.z);
     if (d < o.r + 0.15) return false;
   }
   return true;
 }
 
-/** Check whether the center and both horizontal edges of a curved window arc are unobstructed. */
-function isWindowExposed(tubeIdx: number, angleRad: number, arcWidthMetres: number, yMid: number): boolean {
+/** Check whether the center and both horizontal edges of a curved window arc are unobstructed down to sill y0. */
+function isWindowExposed(tubeIdx: number, angleRad: number, arcWidthMetres: number, y0: number): boolean {
   const halfArc = (arcWidthMetres / TUBES[tubeIdx].r) * 0.5;
   return (
-    isPointExposed(tubeIdx, angleRad - halfArc, yMid) &&
-    isPointExposed(tubeIdx, angleRad, yMid) &&
-    isPointExposed(tubeIdx, angleRad + halfArc, yMid)
+    isPointExposed(tubeIdx, angleRad - halfArc, y0) &&
+    isPointExposed(tubeIdx, angleRad, y0) &&
+    isPointExposed(tubeIdx, angleRad + halfArc, y0)
   );
 }
 
@@ -372,7 +373,7 @@ function buildVilaOkamury() {
   const concrete = newPrim();
   const glass = newPrim();
 
-  const segs = 28;
+  const segs = 18;
   const skirtY = -2.2; // deep foundation skirt for Břevnov slope
   const parapetH = 0.28;
   const roofDrop = 0.22;
@@ -384,8 +385,8 @@ function buildVilaOkamury() {
     // Main exposed brick cylinder
     addCylinderWall(brick, t.x, t.z, skirtY, t.h, t.r, segs, 5.2, 5.2, false);
 
-    // Subtle interior parapet brick rim (above recessed flat concrete terrace roof)
-    addCylinderWall(brick, t.x, t.z, t.h - roofDrop, t.h, t.r - copingIn, segs, 5.2, 5.2, true);
+    // Subtle interior parapet brick rim reaching coping top (closes the 4 cm seam)
+    addCylinderWall(brick, t.x, t.z, t.h - roofDrop, t.h + 0.04, t.r - copingIn, segs, 5.2, 5.2, true);
 
     // Overhanging concrete coping ring cap at top of tube
     const rOut = t.r + copingOut;
@@ -411,7 +412,7 @@ function buildVilaOkamury() {
       const offsets = f % 2 === 0 ? [0, 0.35, -0.35, 0.7, -0.7] : [0.22, -0.22, 0.55, -0.55, 0];
       for (const dA of offsets) {
         const a = baseAngle + dA;
-        if (isWindowExposed(idx, a, w, (y0 + y1) * 0.5)) {
+        if (isWindowExposed(idx, a, w, y0)) {
           addCurvedWindow(glass, t.x, t.z, t.r, a, w, y0, y1);
           break;
         }
@@ -430,9 +431,10 @@ function pad4(buf: Buffer): Buffer {
 
 function packGLB() {
   const { brick, concrete, glass } = buildVilaOkamury();
-  const brickPng = makeBrickTexture(512);
-  const concretePng = makeConcreteTexture(256);
-  const { albedo: winPng, emissive: winEmiPng } = makeWindowTextures(256);
+  // Keep total GLB well under the server's 400 KB in-memory BodyCache cap
+  const brickPng = makeBrickTexture(256);
+  const concretePng = makeConcreteTexture(128);
+  const { albedo: winPng, emissive: winEmiPng } = makeWindowTextures(128);
 
   const chunks: Buffer[] = [];
   const bufferViews: any[] = [];

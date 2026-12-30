@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { decodeTile } from '../web/src/engine/codec.ts';
 import { toX, toZ } from '../shared/geo.ts';
+import { syncLandmarks } from '../server/src/core/landmarks.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -48,12 +50,58 @@ describe('rendering & engine invariants', () => {
     expect(src.landmarks.length).toBeGreaterThanOrEqual(11);
     for (const lm of src.landmarks) {
       expect(typeof lm.file).toBe('string');
+      expect(path.basename(lm.file), `Unsafe landmark filename: ${lm.file}`).toBe(lm.file);
       if (lm.local) {
         const localPath = path.join(ROOT, 'cities/prague/static/landmarks', lm.file);
         expect(fs.existsSync(localPath), `Missing local bundled GLB: ${lm.file}`).toBe(true);
+        const buf = fs.readFileSync(localPath);
+        expect(buf.readUInt32LE(0), `${lm.file} magic must be glTF`).toBe(0x46546c67);
+        expect(buf.readUInt32LE(4), `${lm.file} must be glTF v2`).toBe(2);
       } else {
         expect(lm.sourceUrl).toMatch(/^https:\/\/.+\.glb$/);
       }
+    }
+  });
+
+  it('syncLandmarks copies valid local GLBs, strips private fields, rejects traversal and bad headers', async () => {
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'lp-lm-test-'));
+    try {
+      const cityDir = path.join(tmpRoot, 'cities', 'demo');
+      const staticDir = path.join(cityDir, 'static', 'landmarks');
+      const tilesDir = path.join(tmpRoot, 'tiles');
+      fs.mkdirSync(staticDir, { recursive: true });
+      fs.mkdirSync(tilesDir, { recursive: true });
+
+      const validGlb = Buffer.alloc(16);
+      validGlb.writeUInt32LE(0x46546c67, 0);
+      validGlb.writeUInt32LE(2, 4);
+      fs.writeFileSync(path.join(staticDir, 'ok.glb'), validGlb);
+      fs.writeFileSync(path.join(staticDir, 'bad.glb'), Buffer.from('not-a-glb-file-data'));
+
+      fs.writeFileSync(
+        path.join(cityDir, 'landmarks.json'),
+        JSON.stringify({
+          landmarks: [
+            { id: 'ok', name: 'OK', file: 'ok.glb', local: true },
+            { id: 'bad', name: 'Bad', file: 'bad.glb', local: true },
+            { id: 'traversal', name: 'Trav', file: '../secret.glb', local: true },
+          ],
+        }),
+      );
+
+      const ready: string[] = [];
+      const res = await syncLandmarks(tilesDir, 'demo', (p) => ready.push(path.basename(p)), tmpRoot);
+      expect(res).toEqual({ total: 3, downloaded: 1, failed: 1 });
+      expect(fs.existsSync(path.join(tilesDir, 'landmarks', 'ok.glb'))).toBe(true);
+      expect(fs.existsSync(path.join(tilesDir, 'landmarks', 'bad.glb'))).toBe(false);
+      expect(ready).toContain('manifest.json');
+      expect(ready).toContain('ok.glb');
+
+      const pub = JSON.parse(fs.readFileSync(path.join(tilesDir, 'landmarks', 'manifest.json'), 'utf8'));
+      expect(pub.landmarks[0].local).toBeUndefined();
+      expect(pub.landmarks[0].sourceUrl).toBeUndefined();
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
   });
 

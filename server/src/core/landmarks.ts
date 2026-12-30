@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { ROOT } from './load.ts';
 
@@ -13,15 +13,16 @@ interface LandmarkSourceEntry {
 /**
  * Ensures `<tilesDir>/landmarks/manifest.json` and any missing `.glb` files listed in
  * `cities/<cityId>/landmarks.json` are present on disk, copying local bundled models from
- * `cities/<cityId>/static/landmarks/` or downloading remote models from their `sourceUrl`
- * (e.g. on a fresh production deploy where `web/public/` is gitignored).
+ * `cities/<cityId>/static/landmarks/` (first, without waiting on network) or downloading
+ * remote models from their `sourceUrl` (e.g. on a fresh production deploy where `web/public/` is gitignored).
  */
 export async function syncLandmarks(
   tilesPath: string,
   cityId: string,
   onFileReady?: (absPath: string) => void,
+  rootDir = ROOT,
 ): Promise<{ total: number; downloaded: number; failed: number }> {
-  const srcPath = join(ROOT, 'cities', cityId, 'landmarks.json');
+  const srcPath = join(rootDir, 'cities', cityId, 'landmarks.json');
   if (!existsSync(srcPath)) return { total: 0, downloaded: 0, failed: 0 };
 
   let entries: LandmarkSourceEntry[];
@@ -52,34 +53,36 @@ export async function syncLandmarks(
 
   let downloaded = 0;
   let failed = 0;
+
+  // Pass 1: copy all bundled local models first so they are never stalled by remote fetches
   for (const item of entries) {
-    if (!item.file || basename(item.file) !== item.file) continue;
+    if (!item.local || !item.file || basename(item.file) !== item.file) continue;
     const dst = join(outDir, item.file);
-
-    if (item.local) {
-      const localSrc = join(ROOT, 'cities', cityId, 'static', 'landmarks', item.file);
-      try {
-        const srcStat = statSync(localSrc);
-        const dstStat = existsSync(dst) ? statSync(dst) : null;
-        if (!dstStat || dstStat.size !== srcStat.size || srcStat.mtimeMs > dstStat.mtimeMs) {
-          const buf = readFileSync(localSrc);
-          if (buf.length < 12 || buf.readUInt32LE(0) !== 0x46546c67) {
-            throw new Error('invalid glTF binary header');
-          }
-          const tmp = dst + '.part';
-          copyFileSync(localSrc, tmp);
-          renameSync(tmp, dst);
-          onFileReady?.(dst);
-          downloaded++;
+    const localSrc = join(rootDir, 'cities', cityId, 'static', 'landmarks', item.file);
+    try {
+      const srcStat = statSync(localSrc);
+      const dstStat = existsSync(dst) ? statSync(dst) : null;
+      if (!dstStat || dstStat.size !== srcStat.size || srcStat.mtimeMs > dstStat.mtimeMs) {
+        const buf = readFileSync(localSrc);
+        if (buf.length < 12 || buf.readUInt32LE(0) !== 0x46546c67) {
+          throw new Error('invalid glTF binary header');
         }
-      } catch (e) {
-        failed++;
-        console.warn(`landmark local copy failed (${item.id}):`, e instanceof Error ? e.message : e);
+        const tmp = dst + '.part';
+        writeFileSync(tmp, buf);
+        renameSync(tmp, dst);
+        onFileReady?.(dst);
+        downloaded++;
       }
-      continue;
+    } catch (e) {
+      failed++;
+      console.warn(`landmark local copy failed (${item.id}):`, e instanceof Error ? e.message : e);
     }
+  }
 
-    if (!item.sourceUrl) continue;
+  // Pass 2: download any missing remote models
+  for (const item of entries) {
+    if (item.local || !item.file || !item.sourceUrl || basename(item.file) !== item.file) continue;
+    const dst = join(outDir, item.file);
     try {
       if (existsSync(dst) && statSync(dst).size > 12) continue;
     } catch { /* fall through and download */ }
