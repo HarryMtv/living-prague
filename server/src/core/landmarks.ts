@@ -1,5 +1,5 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { ROOT } from './load.ts';
 
 interface LandmarkSourceEntry {
@@ -53,7 +53,7 @@ export async function syncLandmarks(
   let downloaded = 0;
   let failed = 0;
   for (const item of entries) {
-    if (!item.file) continue;
+    if (!item.file || basename(item.file) !== item.file) continue;
     const dst = join(outDir, item.file);
 
     if (item.local) {
@@ -62,7 +62,13 @@ export async function syncLandmarks(
         const srcStat = statSync(localSrc);
         const dstStat = existsSync(dst) ? statSync(dst) : null;
         if (!dstStat || dstStat.size !== srcStat.size || srcStat.mtimeMs > dstStat.mtimeMs) {
-          copyFileSync(localSrc, dst);
+          const buf = readFileSync(localSrc);
+          if (buf.length < 12 || buf.readUInt32LE(0) !== 0x46546c67) {
+            throw new Error('invalid glTF binary header');
+          }
+          const tmp = dst + '.part';
+          copyFileSync(localSrc, tmp);
+          renameSync(tmp, dst);
           onFileReady?.(dst);
           downloaded++;
         }

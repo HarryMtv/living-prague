@@ -309,7 +309,7 @@ function addCurvedWindow(
 }
 
 /** Check whether a point on a tube's outer skin at height yMid is unobstructed by neighboring tubes. */
-function isExposed(tubeIdx: number, angleRad: number, yMid: number): boolean {
+function isPointExposed(tubeIdx: number, angleRad: number, yMid: number): boolean {
   const t = TUBES[tubeIdx];
   const px = t.x + Math.cos(angleRad) * (t.r + 0.14);
   const pz = t.z + Math.sin(angleRad) * (t.r + 0.14);
@@ -323,39 +323,48 @@ function isExposed(tubeIdx: number, angleRad: number, yMid: number): boolean {
   return true;
 }
 
+/** Check whether the center and both horizontal edges of a curved window arc are unobstructed. */
+function isWindowExposed(tubeIdx: number, angleRad: number, arcWidthMetres: number, yMid: number): boolean {
+  const halfArc = (arcWidthMetres / TUBES[tubeIdx].r) * 0.5;
+  return (
+    isPointExposed(tubeIdx, angleRad - halfArc, yMid) &&
+    isPointExposed(tubeIdx, angleRad, yMid) &&
+    isPointExposed(tubeIdx, angleRad + halfArc, yMid)
+  );
+}
+
 // ---------------- Vila Tomia Okamury — 16 interconnected brick tubes ----------------
 interface TubeSpec {
   x: number;
   z: number;
   r: number;
   h: number;
-  windows?: Array<{ deg: number; w: number; y0: number; y1: number }>;
 }
 
 // Arranged tightly inside the real 18.0 × 17.25 m bounding box (x ∈ [-8.8, 8.8], z ∈ [-8.4, 8.4])
 // with staggered heights up to 12.5 m matching Christian Kerez's design.
 const TUBES: TubeSpec[] = [
   // Core tall central cluster (11.2 – 12.5 m)
-  { x: -1.2, z: -0.9, r: 2.55, h: 12.5, windows: [{ deg: -40, w: 1.5, y0: 9.2, y1: 11.4 }] },
-  { x:  2.0, z: -0.6, r: 2.35, h: 12.1, windows: [{ deg:  20, w: 1.4, y0: 9.0, y1: 11.1 }] },
-  { x:  0.4, z:  2.3, r: 2.45, h: 11.6, windows: [{ deg:  95, w: 1.5, y0: 8.6, y1: 10.6 }] },
-  { x: -0.3, z: -3.7, r: 2.25, h: 11.2, windows: [{ deg: -90, w: 1.4, y0: 8.2, y1: 10.2 }] },
+  { x: -1.2, z: -0.9, r: 2.55, h: 12.5 },
+  { x:  2.0, z: -0.6, r: 2.35, h: 12.1 },
+  { x:  0.4, z:  2.3, r: 2.45, h: 11.6 },
+  { x: -0.3, z: -3.7, r: 2.25, h: 11.2 },
 
   // Mid-ring tubes (8.8 – 11.4 m)
-  { x: -4.2, z: -1.6, r: 2.25, h: 10.8, windows: [{ deg: 175, w: 1.6, y0: 3.4, y1: 5.8 }, { deg: 195, w: 1.5, y0: 7.2, y1: 9.6 }] },
-  { x: -3.6, z:  1.9, r: 2.15, h: 10.4, windows: [{ deg: 145, w: 1.5, y0: 3.1, y1: 5.5 }, { deg: 125, w: 1.4, y0: 7.0, y1: 9.3 }] },
-  { x:  4.6, z: -2.0, r: 2.20, h: 10.6, windows: [{ deg: -15, w: 1.5, y0: 3.5, y1: 5.9 }, { deg:   5, w: 1.4, y0: 7.2, y1: 9.5 }] },
-  { x:  4.5, z:  1.6, r: 2.10, h:  9.9, windows: [{ deg:  25, w: 1.6, y0: 3.2, y1: 5.6 }, { deg:  40, w: 1.4, y0: 6.8, y1: 8.9 }] },
-  { x:  2.7, z: -4.4, r: 1.95, h:  9.8, windows: [{ deg: -55, w: 1.3, y0: 3.0, y1: 5.3 }, { deg: -70, w: 1.3, y0: 6.6, y1: 8.8 }] },
-  { x: -3.3, z: -4.5, r: 1.95, h:  9.4, windows: [{ deg: -125, w: 1.4, y0: 2.9, y1: 5.2 }, { deg: -115, w: 1.3, y0: 6.4, y1: 8.5 }] },
-  { x:  2.9, z:  4.5, r: 2.00, h:  9.2, windows: [{ deg:  65, w: 1.4, y0: 2.8, y1: 5.1 }, { deg:  78, w: 1.3, y0: 6.2, y1: 8.3 }] },
-  { x: -2.6, z:  4.8, r: 1.90, h:  8.9, windows: [{ deg: 112, w: 1.4, y0: 2.7, y1: 5.0 }, { deg: 102, w: 1.3, y0: 6.0, y1: 8.0 }] },
+  { x: -4.2, z: -1.6, r: 2.25, h: 10.8 },
+  { x: -3.6, z:  1.9, r: 2.15, h: 10.4 },
+  { x:  4.6, z: -2.0, r: 2.20, h: 10.6 },
+  { x:  4.5, z:  1.6, r: 2.10, h:  9.9 },
+  { x:  2.7, z: -4.4, r: 1.95, h:  9.8 },
+  { x: -3.3, z: -4.5, r: 1.95, h:  9.4 },
+  { x:  2.9, z:  4.5, r: 2.00, h:  9.2 },
+  { x: -2.6, z:  4.8, r: 1.90, h:  8.9 },
 
   // Outer lower turret tubes framing the corner silhouette (6.6 – 8.6 m)
-  { x: -6.3, z:  0.2, r: 1.65, h:  8.4, windows: [{ deg: 182, w: 1.3, y0: 2.4, y1: 4.8 }, { deg: 168, w: 1.1, y0: 5.6, y1: 7.5 }] },
-  { x:  6.4, z: -0.2, r: 1.70, h:  8.1, windows: [{ deg:   4, w: 1.3, y0: 2.5, y1: 4.7 }, { deg:  -8, w: 1.1, y0: 5.5, y1: 7.3 }] },
-  { x:  0.2, z:  5.8, r: 1.75, h:  7.8, windows: [{ deg:  92, w: 1.4, y0: 2.3, y1: 4.6 }, { deg:  84, w: 1.2, y0: 5.4, y1: 7.0 }] },
-  { x: -0.8, z: -6.0, r: 1.55, h:  7.2, windows: [{ deg: -95, w: 1.3, y0: 2.2, y1: 4.4 }, { deg: -85, w: 1.1, y0: 5.0, y1: 6.5 }] },
+  { x: -6.3, z:  0.2, r: 1.65, h:  8.4 },
+  { x:  6.4, z: -0.2, r: 1.70, h:  8.1 },
+  { x:  0.2, z:  5.8, r: 1.75, h:  7.8 },
+  { x: -0.8, z: -6.0, r: 1.55, h:  7.2 },
 ];
 
 function buildVilaOkamury() {
@@ -402,7 +411,7 @@ function buildVilaOkamury() {
       const offsets = f % 2 === 0 ? [0, 0.35, -0.35, 0.7, -0.7] : [0.22, -0.22, 0.55, -0.55, 0];
       for (const dA of offsets) {
         const a = baseAngle + dA;
-        if (isExposed(idx, a, (y0 + y1) * 0.5)) {
+        if (isWindowExposed(idx, a, w, (y0 + y1) * 0.5)) {
           addCurvedWindow(glass, t.x, t.z, t.r, a, w, y0, y1);
           break;
         }
