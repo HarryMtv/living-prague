@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT } from './load.ts';
 
@@ -6,13 +6,15 @@ interface LandmarkSourceEntry {
   id: string;
   file: string;
   sourceUrl?: string;
+  local?: boolean;
   [k: string]: unknown;
 }
 
 /**
  * Ensures `<tilesDir>/landmarks/manifest.json` and any missing `.glb` files listed in
- * `cities/<cityId>/landmarks.json` are present on disk, downloading missing models automatically
- * from their `sourceUrl` (e.g. on a fresh production deploy where `web/public/` is gitignored).
+ * `cities/<cityId>/landmarks.json` are present on disk, copying local bundled models from
+ * `cities/<cityId>/static/landmarks/` or downloading remote models from their `sourceUrl`
+ * (e.g. on a fresh production deploy where `web/public/` is gitignored).
  */
 export async function syncLandmarks(
   tilesPath: string,
@@ -38,7 +40,7 @@ export async function syncLandmarks(
   // Always keep `<tilesDir>/landmarks/manifest.json` synced with the tracked city manifest
   const manifestPath = join(outDir, 'manifest.json');
   const publicManifest = JSON.stringify(
-    { landmarks: entries.map(({ sourceUrl: _omit, ...rest }) => rest) },
+    { landmarks: entries.map(({ sourceUrl: _omitUrl, local: _omitLocal, ...rest }) => rest) },
     null,
     2,
   ) + '\n';
@@ -51,8 +53,27 @@ export async function syncLandmarks(
   let downloaded = 0;
   let failed = 0;
   for (const item of entries) {
-    if (!item.file || !item.sourceUrl) continue;
+    if (!item.file) continue;
     const dst = join(outDir, item.file);
+
+    if (item.local) {
+      const localSrc = join(ROOT, 'cities', cityId, 'static', 'landmarks', item.file);
+      try {
+        const srcStat = statSync(localSrc);
+        const dstStat = existsSync(dst) ? statSync(dst) : null;
+        if (!dstStat || dstStat.size !== srcStat.size || srcStat.mtimeMs > dstStat.mtimeMs) {
+          copyFileSync(localSrc, dst);
+          onFileReady?.(dst);
+          downloaded++;
+        }
+      } catch (e) {
+        failed++;
+        console.warn(`landmark local copy failed (${item.id}):`, e instanceof Error ? e.message : e);
+      }
+      continue;
+    }
+
+    if (!item.sourceUrl) continue;
     try {
       if (existsSync(dst) && statSync(dst).size > 12) continue;
     } catch { /* fall through and download */ }

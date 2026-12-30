@@ -129,6 +129,19 @@
       "maxDist": 9500,
       "hideNames": ["žižkovský vysílač"],
       "hideBox": [13, 14, 220]
+    },
+    {
+      "id": "prague-vila-tomia-okamury",
+      "name": "Vila Tomia Okamury (Takešiho hrad)",
+      "file": "prague-vila-tomia-okamury.glb",
+      "local": true,
+      "lat": 50.0819417,
+      "lon": 14.3732611,
+      "yOffset": -0.4,
+      "rotY": 0,
+      "maxDist": 3500,
+      "hideNames": ["vila tomia okamury"],
+      "hideBox": [10.5, 10.0, 20]
     }
   ]
 }
