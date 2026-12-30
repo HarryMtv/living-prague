@@ -178,6 +178,7 @@ export class CrimeBar {
     const classes = c.data?.classes ?? [];
     for (let i = 0; i < this.classRows.length; i++) this.classRows[i].label.textContent = crimeClassLabel(classes[i] ?? '');
     const period = c.data ? crimePeriod(c.data.period) : '';
-    this.capEl.textContent = `Policie ČR${period ? `, ${period}` : ''} · ${tr('statistical overview')}`;
+    const source = c.data?.source || tr('Reported incidents');
+    this.capEl.textContent = `${source}${period ? `, ${period}` : ''} · ${tr('statistical overview')}`;
   }
 }

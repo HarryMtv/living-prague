@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { COMMON_FRAG, U as ENV_U } from '../engine/env.ts';
 import { layer, saveLayers } from './layers.ts';
 import {
-  HEATMAP_SIZE, detectPreset, pickNearestCell, presetMask, rasterizeHeatmap, worldToUv,
+  HEATMAP_SIZE, detectPreset, pickNearestCell, presetMask, rasterizeHeatmap, validCrimeData, worldToUv,
   type CrimeData, type CrimeMetric, type CrimePick, type CrimePresetId, type CrimePresetName,
 } from './crime-math.ts';
 
@@ -32,7 +32,7 @@ void main() {
   gl_FragColor = vec4(fog(c, vW, cameraPosition), tex.a * uAlpha * mix(1.0, 0.72, uNight));
 }`;
 
-/** Mesh grid segments across the baked bounds (~133 m per vertex across Prague; follows Petřín's slopes). */
+/** Mesh grid segments across the baked bounds (~133 m per vertex across a city; follows steep slopes). */
 const GRID = 256;
 /** Lift above the terrain in metres, plus polygon offset to avoid z-fighting on slopes. */
 const LIFT = 1.0;
@@ -44,29 +44,8 @@ function read<T>(key: string, fallback: T): T {
 function write(key: string, value: unknown) {
   try { localStorage.setItem('lb.crime.' + key, JSON.stringify(value)); } catch { /* private mode */ }
 }
-function validData(d: any): d is CrimeData {
-  if (!(!!d && d.v === 1
-    && Array.isArray(d.cells) && d.cells.length > 0
-    && Array.isArray(d.period) && d.period.length === 2 && d.period.every((s: unknown) => typeof s === 'string' && s.length > 0)
-    && Array.isArray(d.classes) && d.classes.length > 0
-    && Array.isArray(d.weights) && d.weights.length >= d.classes.length
-    && Array.isArray(d.bounds) && d.bounds.length === 4 && d.bounds.every((v: unknown) => typeof v === 'number' && Number.isFinite(v))
-    && d.bounds[2] > d.bounds[0] && d.bounds[3] > d.bounds[1]
-    && typeof d.cellRadiusM === 'number' && Number.isFinite(d.cellRadiusM) && d.cellRadiusM > 0
-    && typeof d.bayesK === 'number' && Number.isFinite(d.bayesK) && d.bayesK > 0)) return false;
-  if (d.water !== undefined) {
-    const w = d.water;
-    if (!w || typeof w !== 'object'
-      || !Array.isArray(w.box) || w.box.length !== 4 || !w.box.every((v: unknown) => typeof v === 'number' && Number.isFinite(v))
-      || !(w.box[2] > w.box[0]) || !(w.box[3] > w.box[1])
-      || !Number.isInteger(w.size) || w.size <= 0 || w.size > 2048
-      || !Array.isArray(w.runs)) return false;
-  }
-  return true;
-}
-
 /**
- * Prague Safety Heatmap: a lazily loaded, terrain-draped 3D layer.
+ * Safety Heatmap: a lazily loaded, terrain-draped 3D layer.
  * Nothing is fetched or allocated on the GPU until the visitor first enables the layer; a city without
  * /city/crime/data.json silently turns the layer off.
  */
@@ -85,6 +64,8 @@ export class CrimeHeatmap {
   private ring: THREE.LineLoop | null = null;
   private highlightIdx: number | null = null;
   private dirty = true;
+  private disposed = false;
+  private abort: AbortController | null = null;
 
   constructor(private scene: THREE.Scene, private height: (x: number, z: number) => number) {
     const m = read<CrimeMetric>('metric', 'harm');
@@ -102,6 +83,7 @@ export class CrimeHeatmap {
 
   /** Reconcile with the layer switch: lazy-load on enable, hide everything on disable. */
   async sync(): Promise<void> {
+    if (this.disposed) return;
     if (!layer('crime-heatmap').on) {
       this.group.visible = false;
       if (this.mesh) this.mesh.visible = false;
@@ -111,9 +93,7 @@ export class CrimeHeatmap {
       return;
     }
     if (this.unavailable) {
-      layer('crime-heatmap').on = false;
-      saveLayers();
-      this.group.visible = false;
+      this.failSilently();
       this.onChange();
       return;
     }
@@ -121,6 +101,7 @@ export class CrimeHeatmap {
       if (!this.loading) this.loading = this.load();
       const pending = this.loading;
       await pending;
+      if (this.disposed) return;
       // the visitor may have turned the layer off while the asset was in flight
       if (!layer('crime-heatmap').on || this.unavailable || !this.data) {
         this.group.visible = false;
@@ -128,30 +109,51 @@ export class CrimeHeatmap {
         return;
       }
     }
-    this.ensureMesh();
-    if (this.mesh) {
-      if (this.dirty) this.updateTexture();
-      this.mesh.visible = true;
+    if (this.disposed) return;
+    try {
+      this.ensureMesh();
+      if (this.mesh) {
+        if (this.dirty) this.updateTexture();
+        this.mesh.visible = true;
+      }
+      this.group.visible = true;
+      if (this.highlightIdx != null) this.buildRing(this.highlightIdx);
+    } catch {
+      this.failSilently();
     }
-    this.group.visible = true;
-    if (this.highlightIdx != null) this.buildRing(this.highlightIdx);
     this.onChange();
   }
 
+  private failSilently() {
+    this.data = null;
+    this.unavailable = true;
+    layer('crime-heatmap').on = false;
+    saveLayers();
+    this.group.visible = false;
+    if (this.mesh) this.mesh.visible = false;
+    this.highlightIdx = null;
+    this.hideRing();
+  }
+
   private async load(): Promise<void> {
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    this.abort = ac;
     try {
-      const r = await fetch('/city/crime/data.json', { priority: 'low' } as RequestInit);
+      const init: RequestInit = { priority: 'low' } as RequestInit;
+      if (ac) init.signal = ac.signal;
+      const r = await fetch('/city/crime/data.json', init);
+      if (this.disposed) return;
       if (!r.ok) throw new Error(String(r.status));
       const d = await r.json();
-      if (!validData(d)) throw new Error('invalid crime data');
+      if (this.disposed) return;
+      if (!validCrimeData(d)) throw new Error('invalid crime data');
       this.data = d;
     } catch {
+      if (this.disposed) return;
       // missing or another city's asset: silently turn the layer off
-      this.data = null;
-      this.unavailable = true;
-      layer('crime-heatmap').on = false;
-      saveLayers();
+      this.failSilently();
     } finally {
+      if (this.abort === ac) this.abort = null;
       this.loading = null;
     }
   }
@@ -205,10 +207,13 @@ export class CrimeHeatmap {
   }
 
   private refresh() {
+    this.dirty = true;
+    if (this.disposed) return;
     if (this.shown) {
-      this.dirty = true;
-      if (this.mesh && this.tex) this.updateTexture();
-      if (this.highlightIdx != null) this.buildRing(this.highlightIdx);
+      try {
+        if (this.mesh && this.tex) this.updateTexture();
+        if (this.highlightIdx != null) this.buildRing(this.highlightIdx);
+      } catch { this.failSilently(); }
     }
     this.onChange();
   }
@@ -275,6 +280,10 @@ export class CrimeHeatmap {
 
   /** Release every GPU resource owned by the layer. */
   dispose() {
+    this.disposed = true;
+    try { this.abort?.abort(); } catch { /* ignore */ }
+    this.abort = null;
+    this.data = null;
     this.highlightIdx = null;
     if (this.ring) {
       this.scene.remove(this.ring);

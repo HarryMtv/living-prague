@@ -45,6 +45,7 @@ CLASSES = [
 ]
 WEIGHTS = [0.2, 2, 2, 4, 2, 6, 10, 4, 1.5, 6, 10, 10]
 BAYES_K = 500
+INCIDENT_SOURCE = "Policie ČR"
 
 CSU_BASE = "https://geodata.csu.gov.cz/server/rest/services/"
 ZSJ_LAYER = "Hosted/CISZSJ/FeatureServer/46"
@@ -86,6 +87,8 @@ def fetch_layer(ep: str, fields: str, geom: bool, envelope: dict) -> list:
         req = urllib.request.Request(url + "?" + urllib.parse.urlencode(params), headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(req, timeout=60) as r:
             d = json.load(r)
+        if isinstance(d, dict) and "error" in d:
+            raise RuntimeError(f"ArcGIS error from {ep}: {d.get('error')}")
         batch = d.get("features", [])
         feats.extend(batch)
         if not d.get("exceededTransferLimit") or not batch:
@@ -140,7 +143,8 @@ def load_population(cache_path: Path, refresh: bool, no_fetch: bool, envelope: d
     if not refresh and cache_path.exists():
         try:
             c = json.loads(cache_path.read_text(encoding="utf-8"))
-            if c.get("v") == 1 and isinstance(c.get("zsj"), list) and isinstance(c.get("grid"), list):
+            if (c.get("v") == 1 and isinstance(c.get("zsj"), list) and isinstance(c.get("grid"), list)
+                    and (c["zsj"] or c["grid"])):
                 cached = c
         except Exception as exc:  # corrupt cache is ignored
             print(f"crime.py: ignoring unreadable population cache: {exc}", file=sys.stderr)
@@ -153,6 +157,9 @@ def load_population(cache_path: Path, refresh: bool, no_fetch: bool, envelope: d
     except Exception as exc:
         print(f"crime.py: ČSÚ population fetch failed ({exc}); continuing with pop = 0", file=sys.stderr)
         return {"v": 1, "fetched": None, "zsj": [], "grid": []}
+    if not fresh.get("zsj") and not fresh.get("grid"):
+        print("crime.py: ČSÚ population response was empty; continuing with pop = 0", file=sys.stderr)
+        return {"v": 1, "fetched": None, "zsj": [], "grid": []}
     try:
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         tmp = cache_path.with_suffix(cache_path.suffix + ".part")
@@ -164,7 +171,7 @@ def load_population(cache_path: Path, refresh: bool, no_fetch: bool, envelope: d
 
 
 def prepare_polys(items: list, m_lat: float, m_lon: float, lat0: float, lon0: float):
-    """Project lon/lat rings into local metres, precompute bbox and outer-ring shoelace area."""
+    """Project lon/lat rings into local metres; bbox and signed shoelace area across all rings (holes/multiparts)."""
     out = []
     for it in items:
         rings = []
@@ -180,9 +187,9 @@ def prepare_polys(items: list, m_lat: float, m_lon: float, lat0: float, lon0: fl
                 rings.append(pts)
         if not rings:
             continue
-        xs = [p[0] for p in rings[0]]
-        zs = [p[1] for p in rings[0]]
-        area = abs(shoelace(rings[0]))
+        xs = [p[0] for r in rings for p in r]
+        zs = [p[1] for r in rings for p in r]
+        area = abs(sum(shoelace(r) for r in rings))
         out.append({
             "kod": it.get("kod"),
             "pop": it.get("pop"),
@@ -423,6 +430,7 @@ def bake(csv_path: Path, out_path: Path, cache_path: Path, city_path: Path, refr
         "period": period,
         "bounds": [min(xs) - pad, min(zs) - pad, max(xs) + pad, max(zs) + pad],
         "cellRadiusM": radius,
+        "source": INCIDENT_SOURCE,
         "popSource": "ČSÚ SLDB 2021 (ZSJ + 1 km grid)" if have_pop else "unavailable",
         "bayesK": BAYES_K,
         "weights": WEIGHTS,

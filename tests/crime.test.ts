@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   CRIME_RAMP, HEATMAP_SIZE, cellMetrics, cellPercentile, computeScores, crimePeriod, crimeTrend, detectPreset,
-  normalizationCeiling, pickNearestCell, presetMask, rasterizeHeatmap, worldToPixel, worldToUv,
+  normalizationCeiling, pickNearestCell, presetMask, rasterizeHeatmap, validCrimeData, worldToPixel, worldToUv,
   type CrimeData, type CrimeCell,
 } from '../web/src/live/crime-math.ts';
 import { crimeClassLabel, getLang, setLang, t } from '../web/src/ui/i18n.ts';
@@ -234,9 +234,25 @@ describe('crime picking & percentile', () => {
     expect(alphaAt(-700, -700)).toBe(0);
     expect(alphaAt(700, 700)).toBeGreaterThan(50);
   });
-  it('CrimeHeatmap.validData() rejects payloads missing period before calling crimePeriod()', () => {
-    const src = fs.readFileSync(path.join(ROOT, 'web/src/live/crime.ts'), 'utf8');
-    expect(src).toMatch(/Array\.isArray\(d\.period\)/);
+  it('validCrimeData accepts the baked payload and rejects malformed shapes before rasterization', () => {
+    expect(validCrimeData(DATA)).toBe(true);
+    const clone = () => JSON.parse(JSON.stringify(DATA));
+    const bad: any[] = [];
+    const noPeriod = clone(); delete noPeriod.period; bad.push(noPeriod);
+    const shortPeriod = clone(); shortPeriod.period = ['2025-10']; bad.push(shortPeriod);
+    const badPeriodPart = clone(); badPeriodPart.period = ['2025-10', 123]; bad.push(badPeriodPart);
+    const nullCell = clone(); nullCell.cells = [null]; bad.push(nullCell);
+    const shortCell = clone(); shortCell.cells = [[0, 0, 1, 0, null]]; bad.push(shortCell);
+    const badX = clone(); badX.cells[0][0] = 'x'; bad.push(badX);
+    const badTrend = clone(); badTrend.cells[0][4] = 'x'; bad.push(badTrend);
+    const badCount = clone(); badCount.cells[0][5] = 'x'; bad.push(badCount);
+    const missingCount = clone(); missingCount.cells[0].length = 8; bad.push(missingCount);
+    const badWeight = clone(); badWeight.weights[0] = 'x'; bad.push(badWeight);
+    const shortWeights = clone(); shortWeights.weights = [1]; bad.push(shortWeights);
+    const badClass = clone(); badClass.classes[0] = 5; bad.push(badClass);
+    const badWaterBox = clone(); badWaterBox.water = { v: 1, box: [0, 0, 0, 0], size: 512, runs: [] }; bad.push(badWaterBox);
+    const badWaterRun = clone(); badWaterRun.water.runs = [[0, 'a', 2]]; bad.push(badWaterRun);
+    for (const payload of bad) expect(validCrimeData(payload), JSON.stringify(payload).slice(0, 80)).toBe(false);
     expect(crimePeriod(undefined as any)).toBe('');
     expect(crimePeriod(['bad'] as any)).toBe('');
   });
@@ -267,7 +283,7 @@ describe('crime i18n & localization', () => {
   });
   it('keeps UI labels localized without reusing homonym keys', () => {
     setLang('cs');
-    const keys = ['Harm Index', 'Per 1,000', 'Raw count', 'Crimes (excl. minor)', 'All incidents', 'Property & theft', 'Violent & safety', 'Minor offenses', 'Categories', 'Lower', 'Higher', 'Safety heatmap'];
+    const keys = ['Harm Index', 'Per 1,000', 'Raw count', 'Crimes (excl. minor)', 'All incidents', 'Property & theft', 'Violent & safety', 'Minor offenses', 'Categories', 'Lower', 'Higher', 'Safety heatmap', 'Uninhabited or outside city', 'Reported incidents'];
     for (const k of keys) { const v = t(k); expect(v, k).not.toBe(k); expect(v.length).toBeGreaterThan(0); }
     const clear = t('Clear all'), stop = t('Stop'), underground = t('Underground');
     expect(t('Crimes (excl. minor)')).not.toBe(clear);
@@ -293,6 +309,7 @@ describe('baked Prague crime data.json', () => {
     expect(DATA.bounds[0]).toBeLessThan(DATA.bounds[2]);
     expect(DATA.bounds[1]).toBeLessThan(DATA.bounds[3]);
     expect(DATA.popSource).toContain('ČSÚ');
+    expect(DATA.source).toBe('Policie ČR');
     expect(DATA.water?.runs.length).toBeGreaterThan(100);
     expect(DATA.water?.size).toBe(512);
     expect(DATA.cells).toHaveLength(2616);

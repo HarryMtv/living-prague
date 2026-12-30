@@ -123,7 +123,7 @@ export class App {
     this.refreshPanel(true);
   }
   follow() { if (this.sel?.t !== 'entity') return; const id = this.sel.id; this.en.rig.startFollow(() => this.fleet.pos(id)); if (this.en.rig.goal.dist > 5200) this.en.rig.goal.dist = 1900; this.refreshPanel(true); }
-  tick(now: number) { if (now - this.panelT > 900) { this.panelT = now; this.refreshPanel(false); } if (this.en.rig.navMode !== 'orbit') { const alt = this.camHint.querySelector('.calt'); if (alt) alt.textContent = `${Math.round(this.en.rig.altitude)} m`; } if (this.ambient && now > this.cineHold && now > this.cineNext) this.cinematic(now); }
+  tick(now: number) { if (this.sel?.t !== 'crime' && now - this.panelT > 900) { this.panelT = now; this.refreshPanel(false); } if (this.en.rig.navMode !== 'orbit') { const alt = this.camHint.querySelector('.calt'); if (alt) alt.textContent = `${Math.round(this.en.rig.altitude)} m`; } if (this.ambient && now > this.cineHold && now > this.cineNext) this.cinematic(now); }
   private row(k: string, v: any) { return v == null || v === '' ? null : h('div', { class: 'row' }, h('dt', {}, k), h('dd', {}, v)); }
   private refreshPanel(force: boolean) {
     const s = this.sel; if (!s) return; let body: (Node | null)[] = []; if (s.t === 'entity') { const e = this.live.entities.get(s.id) ?? this.fleet.tracks.get(s.id)?.e; if (!e) { this.panel.replaceChildren(this.xbtn(), h('p', { class: 'gone' }, tr('No longer reporting.'))); return; } body = this.entity(e); } else if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) { this.select(null); return; } body = this.event(e); } else if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); if (!o) { this.select(null); return; } body = this.obs(o); } else if (s.t === 'crime') { const b = this.crimeCard(s); if (!b) { this.select(null); return; } body = b; } else body = this.place(s);
@@ -267,13 +267,13 @@ export class App {
     );
   }
   private renderLayers() { const cs = getLang() === 'cs', gs = [...new Set(LAYERS.map((l) => l.group))]; const cnt = new Map<string, number>(); for (const e of this.live.entities.values()) { const l = layerOfEntity(e); if (l) cnt.set(l.id, (cnt.get(l.id) ?? 0) + 1); } for (const e of this.live.events.values()) { const l = layerOfEvent(e); if (l) cnt.set(l.id, (cnt.get(l.id) ?? 0) + 1); }
-    this.drawer.replaceChildren(h('div', { class: 'dh' }, h('h2', {}, tr('Layers')), h('button', { onclick: () => { const any = LAYERS.some((l) => l.on); for (const l of LAYERS) l.on = !any; this.layerChange(); this.renderLayers(); } }, LAYERS.some((l) => l.on) ? (cs ? 'Vypnout vše' : 'Clear') : tr('All'))), ...gs.map((g) => h('fieldset', {}, h('legend', {}, tr(g)), ...LAYERS.filter((l) => l.group === g).map((l) => { const c = cnt.get(l.id) ?? 0, avail = l.id === 'crime-heatmap' && !this.hooks.crime?.unavailable, dis = !c && !l.overlay && !['traffic', 'clouds', 'radar'].includes(l.id) && !avail; return h('label', { class: 'ly' + (dis ? ' none' : '') }, h('input', { type: 'checkbox', checked: l.on, onchange: (e: Event) => { l.on = (e.target as HTMLInputElement).checked; this.layerChange(); } }), l.overlay ? h('i', { class: 'sw', style: `--c:${l.color}` }) : svg(iconPath(l.icon), 17), h('span', {}, tr(l.name), l.note ? h('em', {}, tr(l.note)) : null), h('b', {}, c ? c.toLocaleString(uiLocale()) : '')); }))), h('fieldset', {}, h('legend', {}, tr('View')), this.sw(cs ? 'Podzemí' : 'Underground', !!this.fleet.xray, (v) => this.underground(v)), this.sw(tr('Names'), this.labelsOn(), (v) => this.setLabels(v)), this.sw(tr('Trails'), this.fleet.trails, (v) => (this.fleet.trails = v)), this.sw(tr('Plain model'), !!get('plain', false), (v) => { put('plain', v); this.hooks.plain(v); }))); }
+    this.drawer.replaceChildren(h('div', { class: 'dh' }, h('h2', {}, tr('Layers')), h('button', { onclick: () => { const any = LAYERS.some((l) => l.on); for (const l of LAYERS) l.on = !any; this.layerChange(); this.renderLayers(); } }, LAYERS.some((l) => l.on) ? (cs ? 'Vypnout vše' : 'Clear') : tr('All'))), ...gs.map((g) => h('fieldset', {}, h('legend', {}, tr(g)), ...LAYERS.filter((l) => l.group === g).map((l) => { const c = cnt.get(l.id) ?? 0, avail = l.id === 'crime-heatmap' && !this.hooks.crime?.unavailable, dis = !c && !l.overlay && !['traffic', 'clouds', 'radar'].includes(l.id) && !avail; return h('label', { class: 'ly' + (dis ? ' none' : ''), 'data-layer': l.id }, h('input', { type: 'checkbox', checked: l.on, onchange: (e: Event) => { l.on = (e.target as HTMLInputElement).checked; this.layerChange(); } }), l.overlay ? h('i', { class: 'sw', style: `--c:${l.color}` }) : svg(iconPath(l.icon), 17), h('span', {}, tr(l.name), l.note ? h('em', {}, tr(l.note)) : null), h('b', {}, c ? c.toLocaleString(uiLocale()) : '')); }))), h('fieldset', {}, h('legend', {}, tr('View')), this.sw(cs ? 'Podzemí' : 'Underground', !!this.fleet.xray, (v) => this.underground(v)), this.sw(tr('Names'), this.labelsOn(), (v) => this.setLabels(v)), this.sw(tr('Trails'), this.fleet.trails, (v) => (this.fleet.trails = v)), this.sw(tr('Plain model'), !!get('plain', false), (v) => { put('plain', v); this.hooks.plain(v); }))); }
   labelsOn: () => boolean = () => true; setLabels: (v: boolean) => void = () => {}; private layerChange() { saveLayers(); this.world.invalidate(); this.hooks.radar(); this.hooks.overlays?.(); void this.hooks.crime?.sync(); this.renderFeed(); }
   /** Called by the crime layer whenever its state, metric or filter mask changes: refresh or close the open cell card. */
   onCrimeChange() {
     const c = this.hooks.crime;
     if (this.open === 'layers') {
-      const row = [...this.drawer.querySelectorAll('label.ly')].find((r) => (r.textContent ?? '').includes(tr('Safety heatmap')));
+      const row = this.drawer.querySelector('label.ly[data-layer="crime-heatmap"]') as HTMLElement | null;
       const cb = row?.querySelector('input') as HTMLInputElement | null | undefined;
       const shouldDim = !!c?.unavailable;
       if (row && cb && (cb.checked !== layer('crime-heatmap').on || row.classList.contains('none') !== shouldDim)) this.renderLayers();
@@ -296,7 +296,7 @@ export class App {
     const trend = trn ? h('span', { class: 'crime-trend ' + trn.cls, title: tr('6-month trend') }, trn.text) : null;
     const rows: (Node | null)[] = [
       this.row(tr('Percentile'), `${Math.round(pct)}%`),
-      this.row(tr('Residents (est.)'), pop > 0 ? `≈ ${num(pop)}` : tr('Uninhabited or outside Prague')),
+      this.row(tr('Residents (est.)'), pop > 0 ? `≈ ${num(pop)}` : tr('Uninhabited or outside city')),
       pop > 0 ? this.row(tr('Harm Index per 1,000'), num(m.perCapita, 1)) : null,
       this.row(tr('All incidents'), num(total)),
       this.row(tr('In selection'), num(m.raw)),
@@ -310,13 +310,14 @@ export class App {
         h('i', {}, h('em', { style: `width:${Math.max(3, Math.round((q.n / max) * 100))}%` })))))
       : h('p', { class: 'quiet' }, tr('No incidents in this selection.'));
     const period = crimePeriod(data.period);
+    const source = data.source || tr('Reported incidents');
     return [
       h('p', { class: 'kick' }, hood ?? tr('Crime cell')),
       h('h2', {}, tr('Crime & safety overview'), trend),
       h('dl', {}, ...(rows.filter(Boolean) as Node[])),
       h('h3', { class: 'part' }, tr('By offense')),
       bars,
-      h('p', { class: 'prov soft' }, `Policie ČR, ${period} · ${data.popSource}`),
+      h('p', { class: 'prov soft' }, `${source}${period ? `, ${period}` : ''} · ${data.popSource}`),
       h('p', { class: 'note' }, tr('Statistical overview of reported incidents, not live safety guidance.')),
     ];
   }

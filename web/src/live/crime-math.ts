@@ -21,12 +21,53 @@ export interface CrimeData {
   bounds: [number, number, number, number];
   cellRadiusM: number;
   popSource: string;
+  /** Optional display name of the incident data publisher (city-agnostic UI). */
+  source?: string;
   bayesK: number;
   weights: number[];
   classes: string[];
   cells: CrimeCell[];
   /** Optional river/lake mask so the heatmap never blankets the Vltava. */
   water?: CrimeWater;
+}
+
+const isFiniteNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** Strict runtime validation of a baked crime payload; invalid data silently disables the layer. */
+export function validCrimeData(d: unknown): d is CrimeData {
+  if (!d || typeof d !== 'object') return false;
+  const x = d as any;
+  if (x.v !== 1) return false;
+  if (!Array.isArray(x.period) || x.period.length !== 2 || !x.period.every((s: unknown) => typeof s === 'string' && s.length > 0)) return false;
+  if (x.source !== undefined && (typeof x.source !== 'string' || !x.source)) return false;
+  if (typeof x.popSource !== 'string') return false;
+  if (!Array.isArray(x.classes) || x.classes.length === 0 || !x.classes.every((s: unknown) => typeof s === 'string' && s.length > 0)) return false;
+  const n = x.classes.length;
+  if (!Array.isArray(x.weights) || x.weights.length < n || !x.weights.every(isFiniteNum)) return false;
+  if (!Array.isArray(x.bounds) || x.bounds.length !== 4 || !x.bounds.every(isFiniteNum)) return false;
+  if (!(x.bounds[2] > x.bounds[0]) || !(x.bounds[3] > x.bounds[1])) return false;
+  if (!isFiniteNum(x.cellRadiusM) || x.cellRadiusM <= 0) return false;
+  if (!isFiniteNum(x.bayesK) || x.bayesK <= 0) return false;
+  if (!Array.isArray(x.cells) || x.cells.length === 0) return false;
+  for (const c of x.cells) {
+    if (!Array.isArray(c) || c.length < 5 + n) return false;
+    for (let i = 0; i < 4; i++) if (!isFiniteNum(c[i])) return false;
+    if (c[4] !== null && !isFiniteNum(c[4])) return false;
+    for (let i = 0; i < n; i++) if (!isFiniteNum(c[5 + i])) return false;
+  }
+  if (x.water !== undefined) {
+    const w = x.water;
+    if (!w || typeof w !== 'object') return false;
+    if (!Array.isArray(w.box) || w.box.length !== 4 || !w.box.every(isFiniteNum)) return false;
+    if (!(w.box[2] > w.box[0]) || !(w.box[3] > w.box[1])) return false;
+    if (!Number.isInteger(w.size) || w.size < 8 || w.size > 2048) return false;
+    if (!Array.isArray(w.runs)) return false;
+    for (const r of w.runs) {
+      if (!Array.isArray(r) || r.length !== 3 || !r.every((v: unknown) => Number.isInteger(v))) return false;
+      if (r[0] < 0 || r[0] >= w.size || r[1] < 0 || r[2] < r[1] || r[2] >= w.size) return false;
+    }
+  }
+  return true;
 }
 
 export type CrimeMetric = 'harm' | 'perCapita' | 'raw';
@@ -53,7 +94,7 @@ const hexRgb = (hex: string): [number, number, number] => {
 };
 const RAMP_RGB = CRIME_RAMP.map(hexRgb);
 
-// Preset class indices (fixed order of the 12 Policie ČR classes):
+// Preset class indices (fixed order of the 12 offense classes):
 // 0 Přestupky, 1 Jiná majetková, 2 Krádeže, 3 Krádeže vloupáním, 4 Podvody,
 // 5 Obecně nebezpečná, 6 Násilná, 7 Toxikománie, 8 Dopravní nehody,
 // 9 Požáry výbuchy, 10 Extremismus, 11 Zbraně

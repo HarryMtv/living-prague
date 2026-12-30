@@ -328,7 +328,8 @@ const CS: Record<string, string> = {
   'statistical overview': 'statistický přehled',
   'Statistical overview of reported incidents, not live safety guidance.': 'Statistický přehled nahlášených případů, nejde o aktuální bezpečnostní doporučení.',
   'Residents (est.)': 'Obyvatelé (odhad)',
-  'Uninhabited or outside Prague': 'Neobydlené nebo mimo Prahu',
+  'Uninhabited or outside city': 'Neobydlené nebo mimo město',
+  'Reported incidents': 'Nahlášené případy',
   'Per 1,000 residents': 'Na 1 000 obyvatel',
   'Harm Index per 1,000': 'Index škod na 1 000',
   'In selection': 'Ve výběru',
@@ -368,7 +369,7 @@ export function t(s: string): string {
   return CS[s] ?? s;
 }
 
-/** Policie ČR publishes offense classes in Czech; show them in Czech always, and in English in EN mode. */
+/** Offense classes are published in Czech; show them in Czech always, and in English in EN mode. */
 const CRIME_CLASS_EN: Record<string, string> = {
   'Přestupky': 'Minor offenses',
   'Jiná majetková': 'Other property',
@@ -384,7 +385,7 @@ const CRIME_CLASS_EN: Record<string, string> = {
   'Zbraně': 'Weapons',
 };
 
-/** Localized label for one of the 12 baked Policie ČR offense classes. */
+/** Localized label for one of the 12 baked offense classes. */
 export function crimeClassLabel(raw: string): string {
   return current === 'en' ? (CRIME_CLASS_EN[raw] ?? raw) : raw;
 }
