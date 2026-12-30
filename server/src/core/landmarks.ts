@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { ROOT } from './load.ts';
@@ -37,19 +38,6 @@ export async function syncLandmarks(
 
   const outDir = join(tilesPath, 'landmarks');
   mkdirSync(outDir, { recursive: true });
-
-  // Always keep `<tilesDir>/landmarks/manifest.json` synced with the tracked city manifest
-  const manifestPath = join(outDir, 'manifest.json');
-  const publicManifest = JSON.stringify(
-    { landmarks: entries.map(({ sourceUrl: _omitUrl, local: _omitLocal, ...rest }) => rest) },
-    null,
-    2,
-  ) + '\n';
-  const prev = existsSync(manifestPath) ? readFileSync(manifestPath, 'utf8') : '';
-  if (prev !== publicManifest) {
-    writeFileSync(manifestPath, publicManifest, 'utf8');
-    onFileReady?.(manifestPath);
-  }
 
   let downloaded = 0;
   let failed = 0;
@@ -103,6 +91,31 @@ export async function syncLandmarks(
       failed++;
       console.warn(`landmark download failed (${item.id}):`, e instanceof Error ? e.message : e);
     }
+  }
+
+  // Write `<tilesDir>/landmarks/manifest.json` with per-file content hash `v` for safe immutable caching
+  const manifestPath = join(outDir, 'manifest.json');
+  const publicManifest = JSON.stringify(
+    {
+      landmarks: entries.map(({ sourceUrl: _omitUrl, local: _omitLocal, ...rest }) => {
+        if (!rest.file || basename(rest.file) !== rest.file) return rest;
+        const p = join(outDir, rest.file);
+        if (!existsSync(p)) return rest;
+        try {
+          const v = createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 8);
+          return { ...rest, v };
+        } catch {
+          return rest;
+        }
+      }),
+    },
+    null,
+    2,
+  ) + '\n';
+  const prev = existsSync(manifestPath) ? readFileSync(manifestPath, 'utf8') : '';
+  if (prev !== publicManifest) {
+    writeFileSync(manifestPath, publicManifest, 'utf8');
+    onFileReady?.(manifestPath);
   }
 
   if (downloaded || failed) {

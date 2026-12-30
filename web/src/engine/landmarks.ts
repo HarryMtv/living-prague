@@ -32,6 +32,8 @@ export interface LandmarkSpec {
   hideNames?: string[];
   /** Optional `[halfW, halfD, maxH]` box in metres around `(x, z)` to cut out in `b` and `m` tiles. */
   hideBox?: [number, number, number];
+  /** Optional content hash written by `syncLandmarks()` for automatic immutable cache busting on GLB updates. */
+  v?: string;
 }
 
 interface LandmarkItem {
@@ -250,7 +252,7 @@ export class Landmarks {
   async init(version: string): Promise<void> {
     this.version = version;
     try {
-      const res = await fetch('/city/landmarks/manifest.json?v=' + encodeURIComponent(version), { cache: 'no-cache' });
+      const res = await fetch('/city/landmarks/manifest.json', { cache: 'no-cache' });
       if (!res.ok) return;
       const data = await res.json();
       const list: LandmarkSpec[] = Array.isArray(data) ? data : (data?.landmarks ?? []);
@@ -388,7 +390,8 @@ export class Landmarks {
     item.state = 1;
     item.lastUsed = this.frame;
     this.inflight++;
-    const url = `/city/landmarks/${item.spec.file}?v=${encodeURIComponent(this.version)}`;
+    const q = item.spec.v || this.version;
+    const url = `/city/landmarks/${encodeURIComponent(item.spec.file)}${q ? `?v=${encodeURIComponent(q)}` : ''}`;
     this.loader.loadAsync(url).then((gltf) => {
       const root = gltf.scene;
       const y = typeof item.spec.y === 'number'
