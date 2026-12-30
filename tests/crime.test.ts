@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  CRIME_RAMP, HEATMAP_SIZE, cellMetrics, cellPercentile, computeScores, crimePeriod, detectPreset,
+  CRIME_RAMP, HEATMAP_SIZE, cellMetrics, cellPercentile, computeScores, crimePeriod, crimeTrend, detectPreset,
   normalizationCeiling, pickNearestCell, presetMask, rasterizeHeatmap, worldToPixel, worldToUv,
   type CrimeData, type CrimeCell,
 } from '../web/src/live/crime-math.ts';
@@ -198,7 +198,7 @@ describe('crime picking & percentile', () => {
     const flat = rasterizeHeatmap(fixture([cell(0, 0, { 6: 5 })], { bounds: [0, 0, 0, 0] }), presetMask('serious'), 'harm');
     expect(flat.every((v) => v === 0)).toBe(true);
   });
-  it.skip('TODO(QA-round-1 #1): central Prague heatmap should preserve gradient contrast instead of clipping >90% to solid red', () => {
+  it('central Prague heatmap preserves gradient contrast instead of clipping >90% to solid red', () => {
     const rgba = rasterizeHeatmap(DATA, presetMask('serious'), 'harm');
     const [x0, y0] = worldToPixel(DATA.bounds, -3200, -3300);
     const [x1, y1] = worldToPixel(DATA.bounds, 800, 700);
@@ -211,9 +211,41 @@ describe('crime picking & percentile', () => {
     }
     expect(satRed / tot).toBeLessThan(0.5);
   });
-  it.skip('TODO(QA-round-1 #3): CrimeHeatmap.validData() should reject payloads missing period before calling crimePeriod()', () => {
+  it('keeps the sparse Zbraně class soft on Harm Index instead of saturating to warning red', () => {
+    const mask = Array(12).fill(false); mask[11] = true;
+    const rgba = rasterizeHeatmap(DATA, mask, 'harm');
+    let painted = 0, maxAlpha = 0, nearRed = 0;
+    for (let i = 0; i < rgba.length; i += 4) {
+      if (!rgba[i + 3]) continue;
+      painted++; maxAlpha = Math.max(maxAlpha, rgba[i + 3]);
+      if (rgba[i] > 210 && rgba[i + 1] < 70 && rgba[i + 2] < 70) nearRed++;
+    }
+    expect(painted).toBeGreaterThan(0);
+    expect(maxAlpha).toBeGreaterThan(40);
+    expect(nearRed).toBe(0);
+  });
+  it('masks water pixels using the baked water grid runs', () => {
+    const runs: [number, number, number][] = [];
+    for (let y = 0; y < 256; y++) runs.push([y, 0, 255]); // north-west quadrant is water
+    const b: [number, number, number, number] = [-1000, -1000, 1000, 1000];
+    const d = fixture([cell(-700, -700, { 6: 10 }), cell(700, 700, { 6: 10 })], { bounds: b, cellRadiusM: 80, water: { v: 1, box: b, size: 512, runs } });
+    const rgba = rasterizeHeatmap(d, presetMask('serious'), 'harm');
+    const alphaAt = (x: number, z: number) => { const [px, py] = worldToPixel(b, x, z); return rgba[(py * HEATMAP_SIZE + px) * 4 + 3]; };
+    expect(alphaAt(-700, -700)).toBe(0);
+    expect(alphaAt(700, 700)).toBeGreaterThan(50);
+  });
+  it('CrimeHeatmap.validData() rejects payloads missing period before calling crimePeriod()', () => {
     const src = fs.readFileSync(path.join(ROOT, 'web/src/live/crime.ts'), 'utf8');
     expect(src).toMatch(/Array\.isArray\(d\.period\)/);
+    expect(crimePeriod(undefined as any)).toBe('');
+    expect(crimePeriod(['bad'] as any)).toBe('');
+  });
+  it('formats positive, negative, flat and null trends', () => {
+    expect(crimeTrend(-14)).toEqual({ cls: 'down', text: '▼ −14%' });
+    expect(crimeTrend(18)).toEqual({ cls: 'up', text: '▲ +18%' });
+    expect(crimeTrend(0)).toEqual({ cls: 'flat', text: '→ 0%' });
+    expect(crimeTrend(null)).toBeNull();
+    expect(crimeTrend(Number.NaN)).toBeNull();
   });
 });
 
@@ -261,6 +293,8 @@ describe('baked Prague crime data.json', () => {
     expect(DATA.bounds[0]).toBeLessThan(DATA.bounds[2]);
     expect(DATA.bounds[1]).toBeLessThan(DATA.bounds[3]);
     expect(DATA.popSource).toContain('ČSÚ');
+    expect(DATA.water?.runs.length).toBeGreaterThan(100);
+    expect(DATA.water?.size).toBe(512);
     expect(DATA.cells).toHaveLength(2616);
     let total = 0, withPop = 0, zeroPop = 0, trends = 0;
     const classTotals = Array(12).fill(0) as number[];

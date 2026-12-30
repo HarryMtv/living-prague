@@ -20,7 +20,7 @@ import type { PastMaps } from '../live/pastmaps.ts';
 import type { Future } from '../live/future.ts';
 import type { Tours } from '../live/tours.ts';
 import type { CrimeHeatmap } from '../live/crime.ts';
-import { cellMetrics, cellPercentile, crimePeriod } from '../live/crime-math.ts';
+import { cellMetrics, cellPercentile, crimePeriod, crimeTrend } from '../live/crime-math.ts';
 import { aboutFormNote, aboutGettingAround, aboutLead, aboutStandingNote, agoPhrase, buildingCoreNote, buildingRestNote, cityTitle, crimeClassLabel, getLang, onLang, searchHint, setLang, t as tr, uiLocale, welcomeLead } from './i18n.ts';
 const TEXT = CITY.text ?? {};
 /** The signup belongs to the city's own address: a copy published somewhere else does not show it. */
@@ -292,7 +292,8 @@ export class App {
     const pct = cellPercentile(data, s.cellIdx, c.mask, c.metric);
     const num = (v: number, d = 0) => v.toLocaleString(uiLocale(), { maximumFractionDigits: d });
     const hood = this.hoodAt(x, z);
-    const trend = trendPct == null ? null : h('span', { class: 'crime-trend ' + (trendPct < 0 ? 'down' : 'up'), title: tr('6-month trend') }, `${trendPct < 0 ? `▼ −${Math.abs(trendPct)}` : `▲ +${trendPct}`}%`);
+    const trn = crimeTrend(trendPct);
+    const trend = trn ? h('span', { class: 'crime-trend ' + trn.cls, title: tr('6-month trend') }, trn.text) : null;
     const rows: (Node | null)[] = [
       this.row(tr('Percentile'), `${Math.round(pct)}%`),
       this.row(tr('Residents (est.)'), pop > 0 ? `≈ ${num(pop)}` : tr('Uninhabited or outside Prague')),

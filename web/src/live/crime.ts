@@ -28,14 +28,14 @@ void main() {
   vec3 alb = pow(max(tex.rgb, 0.0), vec3(2.2));
   vec3 N = terrainN(vW.xz, 1.0);
   // lit like the ground by day; at night keep the palette readable without turning neon
-  vec3 c = lit(alb * 0.78, N, vW, 1.0) + alb * mix(vec3(0.04), vec3(0.15, 0.13, 0.11), uNight);
-  gl_FragColor = vec4(fog(c, vW, cameraPosition), tex.a * uAlpha * mix(1.0, 0.82, uNight));
+  vec3 c = lit(alb * 0.78, N, vW, 1.0) + alb * mix(vec3(0.04), vec3(0.12, 0.10, 0.09), uNight);
+  gl_FragColor = vec4(fog(c, vW, cameraPosition), tex.a * uAlpha * mix(1.0, 0.72, uNight));
 }`;
 
-/** Mesh grid segments across the baked bounds (~265 m per vertex across Prague). */
-const GRID = 128;
+/** Mesh grid segments across the baked bounds (~133 m per vertex across Prague; follows Petřín's slopes). */
+const GRID = 256;
 /** Lift above the terrain in metres, plus polygon offset to avoid z-fighting on slopes. */
-const LIFT = 0.6;
+const LIFT = 1.0;
 const RING_SEG = 48;
 
 function read<T>(key: string, fallback: T): T {
@@ -45,14 +45,24 @@ function write(key: string, value: unknown) {
   try { localStorage.setItem('lb.crime.' + key, JSON.stringify(value)); } catch { /* private mode */ }
 }
 function validData(d: any): d is CrimeData {
-  return !!d && d.v === 1
+  if (!(!!d && d.v === 1
     && Array.isArray(d.cells) && d.cells.length > 0
+    && Array.isArray(d.period) && d.period.length === 2 && d.period.every((s: unknown) => typeof s === 'string' && s.length > 0)
     && Array.isArray(d.classes) && d.classes.length > 0
     && Array.isArray(d.weights) && d.weights.length >= d.classes.length
     && Array.isArray(d.bounds) && d.bounds.length === 4 && d.bounds.every((v: unknown) => typeof v === 'number' && Number.isFinite(v))
     && d.bounds[2] > d.bounds[0] && d.bounds[3] > d.bounds[1]
     && typeof d.cellRadiusM === 'number' && Number.isFinite(d.cellRadiusM) && d.cellRadiusM > 0
-    && typeof d.bayesK === 'number' && Number.isFinite(d.bayesK) && d.bayesK > 0;
+    && typeof d.bayesK === 'number' && Number.isFinite(d.bayesK) && d.bayesK > 0)) return false;
+  if (d.water !== undefined) {
+    const w = d.water;
+    if (!w || typeof w !== 'object'
+      || !Array.isArray(w.box) || w.box.length !== 4 || !w.box.every((v: unknown) => typeof v === 'number' && Number.isFinite(v))
+      || !(w.box[2] > w.box[0]) || !(w.box[3] > w.box[1])
+      || !Number.isInteger(w.size) || w.size <= 0 || w.size > 2048
+      || !Array.isArray(w.runs)) return false;
+  }
+  return true;
 }
 
 /**

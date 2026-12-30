@@ -111,6 +111,7 @@ body.ambient #crimebar,body.bare #crimebar{display:none}
 .panel .crime-trend{display:inline-block;vertical-align:middle;font:600 11px var(--ui);padding:2px 7px;border-radius:999px;margin-left:8px;white-space:nowrap}
 .panel .crime-trend.up{background:#d9343a2e;color:#ff9d91}
 .panel .crime-trend.down{background:#2ba89e2e;color:#84ddd0}
+.panel .crime-trend.flat{background:#f2eee51f;color:var(--dim)}
 .crime-bars{display:grid;gap:7px;margin-top:3px}
 .crime-bar-top{display:flex;justify-content:space-between;gap:10px;font-size:12px;align-items:baseline}
 .crime-bar-top span{color:var(--dim);min-width:0;overflow-wrap:anywhere}

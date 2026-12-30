@@ -26,6 +26,7 @@ REPO = Path(__file__).resolve().parents[3]
 DEFAULT_CITY = Path(__file__).resolve().parents[1] / "city.json"
 DEFAULT_OUT = REPO / "cities" / "prague" / "static" / "city" / "crime" / "data.json"
 DEFAULT_CACHE = REPO / ".geo" / "prague" / "crime_pop_cache.json"
+DEFAULT_WATER = Path(__file__).resolve().parent / "crime_water.json"
 
 # Order fixed by the UI contract (weights align by index).
 CLASSES = [
@@ -276,7 +277,40 @@ def fmt_month(m: str) -> str:
     return f"{m[:4]}-{m[4:]}"
 
 
-def bake(csv_path: Path, out_path: Path, cache_path: Path, city_path: Path, refresh: bool, no_fetch: bool) -> dict:
+def load_water(path: Path):
+    """Optional river/lake mask (512-grid run-length rows) extracted from Prague's baked ground tiles."""
+    if not path.exists():
+        return None
+    try:
+        w = json.loads(path.read_text(encoding="utf-8"))
+        if w.get("v") != 1:
+            return None
+        box = w.get("box")
+        size = w.get("size")
+        runs = w.get("runs")
+        if not (isinstance(box, list) and len(box) == 4 and all(isinstance(v, (int, float)) for v in box)):
+            return None
+        if not (box[2] > box[0] and box[3] > box[1]):
+            return None
+        if not (isinstance(size, int) and 8 <= size <= 2048):
+            return None
+        if not isinstance(runs, list) or not runs:
+            return None
+        clean = []
+        for r in runs:
+            if isinstance(r, list) and len(r) == 3 and all(isinstance(v, int) for v in r):
+                y, x0, x1 = r
+                if 0 <= y < size and 0 <= x0 <= x1 < size:
+                    clean.append([y, x0, x1])
+        if not clean:
+            return None
+        return {"v": 1, "box": box, "size": size, "runs": clean}
+    except Exception as exc:  # a missing/corrupt optional mask must not block the bake
+        print(f"crime.py: ignoring unreadable water mask: {exc}", file=sys.stderr)
+        return None
+
+
+def bake(csv_path: Path, out_path: Path, cache_path: Path, city_path: Path, refresh: bool, no_fetch: bool, water_path: Path = DEFAULT_WATER) -> dict:
     city = json.loads(city_path.read_text(encoding="utf-8"))
     lat0 = float(city["center"]["lat"])
     lon0 = float(city["center"]["lon"])
@@ -383,6 +417,7 @@ def bake(csv_path: Path, out_path: Path, cache_path: Path, city_path: Path, refr
     xs = [c[0] for c in cells]
     zs = [c[1] for c in cells]
     pad = 3 * radius
+    water = load_water(water_path)
     data = {
         "v": 1,
         "period": period,
@@ -392,8 +427,10 @@ def bake(csv_path: Path, out_path: Path, cache_path: Path, city_path: Path, refr
         "bayesK": BAYES_K,
         "weights": WEIGHTS,
         "classes": CLASSES,
-        "cells": cells,
     }
+    if water:
+        data["water"] = water
+    data["cells"] = cells
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_suffix(out_path.suffix + ".part")
@@ -416,10 +453,11 @@ def main() -> None:
     ap.add_argument("--city", type=Path, default=DEFAULT_CITY, help="city.json")
     ap.add_argument("--refresh-pop", action="store_true", help="ignore and refetch population cache")
     ap.add_argument("--no-fetch", action="store_true", help="never hit the network; use cache or pop = 0")
+    ap.add_argument("--water", type=Path, default=DEFAULT_WATER, help="optional river/lake mask JSON")
     args = ap.parse_args()
     if not args.csv.exists():
         raise SystemExit(f"crime.py: CSV not found: {args.csv}")
-    bake(args.csv, args.out, args.cache, args.city, args.refresh_pop, args.no_fetch)
+    bake(args.csv, args.out, args.cache, args.city, args.refresh_pop, args.no_fetch, args.water)
 
 
 if __name__ == "__main__":

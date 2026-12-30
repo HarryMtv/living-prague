@@ -7,6 +7,13 @@
  */
 
 export type CrimeCell = [number, number, number, number, number | null, ...number[]];
+/** Compact run-length river/lake mask: each run is [rowY, x0, x1] on a size×size grid over box. */
+export interface CrimeWater {
+  v: 1;
+  box: [number, number, number, number];
+  size: number;
+  runs: [number, number, number][];
+}
 export interface CrimeData {
   v: 1;
   period: [string, string];
@@ -18,6 +25,8 @@ export interface CrimeData {
   weights: number[];
   classes: string[];
   cells: CrimeCell[];
+  /** Optional river/lake mask so the heatmap never blankets the Vltava. */
+  water?: CrimeWater;
 }
 
 export type CrimeMetric = 'harm' | 'perCapita' | 'raw';
@@ -32,7 +41,11 @@ export const CRIME_RAMP: readonly [string, string, string, string] = ['#2ba89e',
 export const CRIME_SPLAT_RADIUS = 1.8;
 export const CRIME_SPLAT_SIGMA = 0.65;
 export const CRIME_ALPHA_FLOOR = 0.05;
-export const CRIME_ALPHA_MAX = 0.85;
+export const CRIME_ALPHA_MAX = 0.72;
+/** Post-splat normalization percentile across painted pixels (floored at 1 so sparse fields stay soft). */
+export const CRIME_SPATIAL_PERCENTILE = 0.995;
+/** Below this many non-zero cells, peak weight is dampened logarithmically (e.g. Zbraně: 2 incidents city-wide). */
+export const CRIME_SPARSE_SUPPORT = 16;
 
 const hexRgb = (hex: string): [number, number, number] => {
   const n = parseInt(hex.slice(1), 16);
@@ -135,9 +148,53 @@ export function heatmapColor(t: number): [number, number, number] {
   ];
 }
 
+const WATER_CACHE = new WeakMap<CrimeWater, Float32Array | null>();
+
+/** Decode a run-length water mask once into a softly blurred coverage grid (0..1). */
+function waterCoverageGrid(w: CrimeWater): Float32Array | null {
+  if (WATER_CACHE.has(w)) return WATER_CACHE.get(w) ?? null;
+  let cov: Float32Array | null = null;
+  try {
+    const size = w.size;
+    if (!Number.isInteger(size) || size < 8 || size > 2048) { WATER_CACHE.set(w, null); return null; }
+    const bits = new Uint8Array(size * size);
+    let any = false;
+    for (const r of w.runs) {
+      const y = r[0] | 0, x0 = Math.max(0, r[1] | 0), x1 = Math.min(size - 1, r[2] | 0);
+      if (y < 0 || y >= size || x1 < x0) continue;
+      const row = y * size;
+      for (let x = x0; x <= x1; x++) bits[row + x] = 1;
+      any = true;
+    }
+    if (!any) { WATER_CACHE.set(w, null); return null; }
+    cov = new Float32Array(size * size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        let s = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = y + dy;
+          if (yy < 0 || yy >= size) continue;
+          const row = yy * size;
+          if (x > 0) s += bits[row + x - 1];
+          s += bits[row + x];
+          if (x + 1 < size) s += bits[row + x + 1];
+        }
+        cov[y * size + x] = s / 9;
+      }
+    }
+  } catch { cov = null; }
+  WATER_CACHE.set(w, cov);
+  return cov;
+}
+
 /**
  * Rasterize the 512×512 RGBA heatmap texture in place. Pixel (0, 0) is the north-west corner
  * (minX, minZ), matching UV (0, 0) with DataTexture.flipY = false.
+ *
+ * Normalization: per-cell weights are log1p-normalized by the cell p98 and dampened for very sparse
+ * selections; Gaussian splats are then normalized by the 99.5th percentile of the accumulated field
+ * (floored at 1) so overlapping downtown splats keep a teal→yellow→orange→red gradient instead of
+ * clipping to solid red. Water pixels from the baked mask cut a soft hole so the river stays visible.
  */
 export function rasterizeHeatmap(data: CrimeData, mask: boolean[], metric: CrimeMetric, out: Uint8Array = new Uint8Array(HEATMAP_SIZE * HEATMAP_SIZE * 4)): Uint8Array {
   const W = HEATMAP_SIZE, H = HEATMAP_SIZE;
@@ -148,6 +205,10 @@ export function rasterizeHeatmap(data: CrimeData, mask: boolean[], metric: Crime
   const spanX = maxX - minX, spanZ = maxZ - minZ;
   const radius = data.cellRadiusM * CRIME_SPLAT_RADIUS, sigma = data.cellRadiusM * CRIME_SPLAT_SIGMA;
   if (!(spanX > 0) || !(spanZ > 0) || !(sigma > 0)) return out;
+  let nPos = 0;
+  for (const s of scores) if (Number.isFinite(s) && s > 0) nPos++;
+  if (!nPos) return out;
+  const support = Math.min(1, Math.log1p(nPos) / Math.log1p(CRIME_SPARSE_SUPPORT));
   const inv2s2 = 1 / (2 * sigma * sigma);
   const radius2 = radius * radius;
   const rxPx = (radius / spanX) * W, ryPx = (radius / spanZ) * H;
@@ -159,7 +220,7 @@ export function rasterizeHeatmap(data: CrimeData, mask: boolean[], metric: Crime
     if (!(s > 0) || !Number.isFinite(s)) continue;
     const log = Math.log1p(s);
     if (!(log > 0)) continue;
-    const weight = Math.min(1, log / ceiling);
+    const weight = Math.min(1, log / ceiling) * support;
     const cell = data.cells[i];
     const cx = ((cell[0] - minX) / spanX) * W - 0.5;
     const cy = ((cell[1] - minZ) / spanZ) * H - 0.5;
@@ -182,12 +243,53 @@ export function rasterizeHeatmap(data: CrimeData, mask: boolean[], metric: Crime
   }
   if (!any) return out;
 
+  // Accumulated-field ceiling: 99.5th percentile over painted pixels, floored at 1 so sparse
+  // selections (max field < 1) keep their pre-normalized soft weights.
+  let painted = 0, maxAcc = 0;
   for (let i = 0; i < acc.length; i++) {
-    const t = acc[i];
+    const v = acc[i];
+    if (v > CRIME_ALPHA_FLOOR) { painted++; if (v > maxAcc) maxAcc = v; }
+  }
+  if (!painted) return out;
+  let fieldCeiling = 1;
+  if (maxAcc > 1) {
+    const BINS = 4096, hist = new Uint32Array(BINS), scale = (BINS - 1) / maxAcc;
+    for (let i = 0; i < acc.length; i++) {
+      const v = acc[i];
+      if (v > CRIME_ALPHA_FLOOR) hist[Math.min(BINS - 1, Math.floor(v * scale))]++;
+    }
+    const target = Math.ceil(CRIME_SPATIAL_PERCENTILE * painted);
+    let cum = 0, bin = BINS - 1;
+    for (let b = 0; b < BINS; b++) { cum += hist[b]; if (cum >= target) { bin = b; break; } }
+    fieldCeiling = Math.max(1, ((bin + 1) / BINS) * maxAcc);
+  }
+
+  const water = data.water ? { box: data.water.box, size: data.water.size, cov: waterCoverageGrid(data.water) } : null;
+  const wcov = water?.cov, wSize = water?.size ?? 0, wBox = water?.box;
+  const wSpanX = wBox ? wBox[2] - wBox[0] : 0, wSpanZ = wBox ? wBox[3] - wBox[1] : 0;
+  const waterOn = !!(wcov && wBox && wSize > 0 && wSpanX > 0 && wSpanZ > 0);
+
+  for (let i = 0; i < acc.length; i++) {
+    const a = acc[i];
+    if (!(a > CRIME_ALPHA_FLOOR)) continue;
+    const t = a / fieldCeiling;
     if (!(t > CRIME_ALPHA_FLOOR)) continue;
     const u = t > 1 ? 1 : t;
-    const alpha = Math.min(1, (u - CRIME_ALPHA_FLOOR) / 0.15) * CRIME_ALPHA_MAX;
+    let alpha = Math.min(1, (u - CRIME_ALPHA_FLOOR) / 0.15) * CRIME_ALPHA_MAX;
     if (!(alpha > 0)) continue;
+    if (waterOn) {
+      const px = i % W, py = (i / W) | 0;
+      const wx = minX + ((px + 0.5) / W) * spanX, wz = minZ + ((py + 0.5) / H) * spanZ;
+      const ux = ((wx - wBox![0]) / wSpanX) * wSize - 0.5, uy = ((wz - wBox![1]) / wSpanZ) * wSize - 0.5;
+      if (ux > -1 && uy > -1 && ux < wSize && uy < wSize) {
+        const ix = Math.floor(ux), iy = Math.floor(uy), fx = ux - ix, fy = uy - iy;
+        const at = (x: number, y: number) => (x < 0 || y < 0 || x >= wSize || y >= wSize) ? 0 : wcov![y * wSize + x];
+        const c00 = at(ix, iy), c10 = at(ix + 1, iy), c01 = at(ix, iy + 1), c11 = at(ix + 1, iy + 1);
+        const c = (c00 * (1 - fx) + c10 * fx) * (1 - fy) + (c01 * (1 - fx) + c11 * fx) * fy;
+        alpha *= Math.max(0, 1 - c);
+        if (!(alpha > 0.002)) continue;
+      }
+    }
     const [r, g, b] = heatmapColor(u);
     const o = i * 4;
     out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = Math.round(Math.min(1, alpha) * 255);
@@ -218,8 +320,22 @@ export function cellPercentile(data: CrimeData, cellIdx: number, mask: boolean[]
   return Math.round((n / scores.length) * 100);
 }
 
-/** "10/2025–10/2026" from ["2025-10", "2026-10"]. */
-export function crimePeriod(period: [string, string]): string {
-  const f = (s: string) => { const [y, m] = s.split('-'); return `${m}/${y}`; };
-  return `${f(period[0])}–${f(period[1])}`;
+/** "10/2025–10/2026" from ["2025-10", "2026-10"]; empty string for malformed input. */
+export function crimePeriod(period: [string, string] | null | undefined): string {
+  if (!Array.isArray(period) || period.length < 2) return '';
+  const f = (s: unknown) => {
+    const parts = String(s ?? '').split('-');
+    return parts.length >= 2 && parts[0] && parts[1] ? `${parts[1]}/${parts[0]}` : '';
+  };
+  const a = f(period[0]), b = f(period[1]);
+  return a && b ? `${a}–${b}` : '';
+}
+
+/** 6-month trend badge: down/up arrows for negative/positive, neutral arrow for flat 0%, null hidden. */
+export function crimeTrend(trendPct: number | null | undefined): { cls: 'up' | 'down' | 'flat'; text: string } | null {
+  if (trendPct == null || !Number.isFinite(trendPct)) return null;
+  const v = Math.round(trendPct);
+  if (v < 0) return { cls: 'down', text: `▼ −${Math.abs(v)}%` };
+  if (v > 0) return { cls: 'up', text: `▲ +${v}%` };
+  return { cls: 'flat', text: '→ 0%' };
 }
