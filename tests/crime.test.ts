@@ -40,6 +40,9 @@ describe('crime presets & masks', () => {
     expect(detectPreset(m)).toBe('custom');
     expect(detectPreset(Array(12).fill(false))).toBe('custom');
     expect(detectPreset(Array(12).fill(true).map((_, i) => i % 2 === 0))).toBe('custom');
+    expect(detectPreset([])).toBe('custom');
+    expect(detectPreset([true, false])).toBe('custom');
+    expect(detectPreset(Array(14).fill(true))).toBe('custom');
   });
 });
 
@@ -55,6 +58,14 @@ describe('crime metric formulas', () => {
     expect(cellMetrics(data, data.cells[0], mask, 'raw').score).toBe(5);
     expect(cellMetrics(data, data.cells[0], mask, 'perCapita').score).toBeCloseTo(m.perCapita);
     expect(cellMetrics(data, data.cells[0], presetMask('minor'), 'harm').score).toBeCloseTo(10 * 0.2);
+  });
+  it('clamps negative population, handles zero bayesK, and ignores missing mask entries', () => {
+    const bad = fixture([cell(0, 0, { 6: 1 }, undefined, -250)], { bayesK: 0 });
+    const m = cellMetrics(bad, bad.cells[0], [false, false, false, false, false, false, true], 'perCapita');
+    expect(m.raw).toBe(1);
+    expect(m.harm).toBe(10);
+    expect(m.perCapita).toBeCloseTo((1000 * 10) / 500);
+    expect(Number.isFinite(m.score)).toBe(true);
   });
   it('keeps Empirical Bayes finite for pop = 0 and zero counts', () => {
     const zeroPop = fixture([cell(0, 0, { 6: 1 }, undefined, 0)]);
@@ -173,6 +184,36 @@ describe('crime picking & percentile', () => {
     expect(cellPercentile(d, 0, presetMask('minor'), 'raw')).toBe(0);
     const p1 = cellPercentile(d, 1, mask, 'harm'), p2 = cellPercentile(d, 3, mask, 'harm');
     expect(p1).toBeGreaterThanOrEqual(p2);
+  });
+  it('handles empty datasets and out-of-range percentile indices safely', () => {
+    const empty = fixture([]);
+    expect(pickNearestCell(empty, 0, 0)).toBeNull();
+    expect(cellPercentile(empty, 0, presetMask('serious'), 'harm')).toBe(0);
+    expect(cellPercentile(d, -1, presetMask('serious'), 'harm')).toBe(0);
+    expect(cellPercentile(d, 999, presetMask('serious'), 'harm')).toBe(0);
+  });
+  it('handles empty or degenerate bounds in rasterizeHeatmap without NaN', () => {
+    const empty = rasterizeHeatmap(fixture([]), presetMask('serious'), 'harm');
+    expect(empty.every((v) => v === 0)).toBe(true);
+    const flat = rasterizeHeatmap(fixture([cell(0, 0, { 6: 5 })], { bounds: [0, 0, 0, 0] }), presetMask('serious'), 'harm');
+    expect(flat.every((v) => v === 0)).toBe(true);
+  });
+  it.skip('TODO(QA-round-1 #1): central Prague heatmap should preserve gradient contrast instead of clipping >90% to solid red', () => {
+    const rgba = rasterizeHeatmap(DATA, presetMask('serious'), 'harm');
+    const [x0, y0] = worldToPixel(DATA.bounds, -3200, -3300);
+    const [x1, y1] = worldToPixel(DATA.bounds, 800, 700);
+    let tot = 0, satRed = 0;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = (y * HEATMAP_SIZE + x) * 4;
+      if (rgba[i + 3] === 0) continue;
+      tot++;
+      if (rgba[i] >= 216 && rgba[i + 1] <= 53 && rgba[i + 2] <= 59) satRed++;
+    }
+    expect(satRed / tot).toBeLessThan(0.5);
+  });
+  it.skip('TODO(QA-round-1 #3): CrimeHeatmap.validData() should reject payloads missing period before calling crimePeriod()', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'web/src/live/crime.ts'), 'utf8');
+    expect(src).toMatch(/Array\.isArray\(d\.period\)/);
   });
 });
 
