@@ -10,10 +10,12 @@ import { syncLandmarks } from '../server/src/core/landmarks.ts';
 const ROOT = path.resolve(import.meta.dirname, '..');
 
 describe('rendering & engine invariants', () => {
-  it('server CSP allows blob: connect-src and serves .glb MIME type', () => {
+  it('server CSP allows blob: connect-src, serves .glb MIME type, and never marks manifest.json immutable', () => {
     const src = fs.readFileSync(path.join(ROOT, 'server/src/main.ts'), 'utf8');
     expect(src).toMatch(/['"]\.glb['"]\s*:\s*['"]model\/gltf-binary['"]/);
     expect(src).toMatch(/connect-src[^;]*blob:/);
+    expect(src).toMatch(/const revalidate = .*city\/landmarks\/manifest\.json/);
+    expect(src).toMatch(/const versioned = !revalidate &&/);
   });
 
   it('det.worker and tiles use 3-channel RGB mask with LinearFilter (no 2m staircase artifacts)', () => {
@@ -100,6 +102,7 @@ describe('rendering & engine invariants', () => {
       const pub = JSON.parse(fs.readFileSync(path.join(tilesDir, 'landmarks', 'manifest.json'), 'utf8'));
       expect(pub.landmarks[0].local).toBeUndefined();
       expect(pub.landmarks[0].sourceUrl).toBeUndefined();
+      expect(pub.landmarks[0].v).toMatch(/^[0-9a-f]{8}$/);
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
     }

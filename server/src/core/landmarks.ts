@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { ROOT } from './load.ts';
@@ -38,23 +39,36 @@ export async function syncLandmarks(
   const outDir = join(tilesPath, 'landmarks');
   mkdirSync(outDir, { recursive: true });
 
-  // Always keep `<tilesDir>/landmarks/manifest.json` synced with the tracked city manifest
-  const manifestPath = join(outDir, 'manifest.json');
-  const publicManifest = JSON.stringify(
-    { landmarks: entries.map(({ sourceUrl: _omitUrl, local: _omitLocal, ...rest }) => rest) },
-    null,
-    2,
-  ) + '\n';
-  const prev = existsSync(manifestPath) ? readFileSync(manifestPath, 'utf8') : '';
-  if (prev !== publicManifest) {
-    writeFileSync(manifestPath, publicManifest, 'utf8');
-    onFileReady?.(manifestPath);
-  }
-
   let downloaded = 0;
   let failed = 0;
 
-  // Pass 1: copy all bundled local models first so they are never stalled by remote fetches
+  const manifestPath = join(outDir, 'manifest.json');
+  const writeManifest = () => {
+    const publicManifest = JSON.stringify(
+      {
+        landmarks: entries.map(({ sourceUrl: _omitUrl, local: _omitLocal, ...rest }) => {
+          if (!rest.file || basename(rest.file) !== rest.file) return rest;
+          const p = join(outDir, rest.file);
+          if (!existsSync(p)) return rest;
+          try {
+            const v = createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 8);
+            return { ...rest, v };
+          } catch {
+            return rest;
+          }
+        }),
+      },
+      null,
+      2,
+    ) + '\n';
+    const prev = existsSync(manifestPath) ? readFileSync(manifestPath, 'utf8') : '';
+    if (prev !== publicManifest) {
+      writeFileSync(manifestPath, publicManifest, 'utf8');
+      onFileReady?.(manifestPath);
+    }
+  };
+
+  // Pass 1: copy all bundled local models first and publish manifest immediately (no 404s or network stall)
   for (const item of entries) {
     if (!item.local || !item.file || basename(item.file) !== item.file) continue;
     const dst = join(outDir, item.file);
@@ -78,8 +92,10 @@ export async function syncLandmarks(
       console.warn(`landmark local copy failed (${item.id}):`, e instanceof Error ? e.message : e);
     }
   }
+  writeManifest();
 
-  // Pass 2: download any missing remote models
+  // Pass 2: download any missing remote models and refresh manifest hashes if any arrived
+  const beforeRemote = downloaded;
   for (const item of entries) {
     if (item.local || !item.file || !item.sourceUrl || basename(item.file) !== item.file) continue;
     const dst = join(outDir, item.file);
@@ -104,6 +120,7 @@ export async function syncLandmarks(
       console.warn(`landmark download failed (${item.id}):`, e instanceof Error ? e.message : e);
     }
   }
+  if (downloaded > beforeRemote) writeManifest();
 
   if (downloaded || failed) {
     console.log(`landmarks sync (${cityId}): ${downloaded} downloaded, ${failed} failed (${entries.length} total)`);
