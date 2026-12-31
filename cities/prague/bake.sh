@@ -1,8 +1,8 @@
 #!/bin/sh
 # Prague's own recipe: official IPR Praha 3D building model (I3S CC BY 4.0) with OSM, Overture and Terrarium terrain.
-# Run through `npm run bake` (tools/bake.sh) with CITY=prague.
+# Run through `pnpm run bake` (tools/bake.sh) with CITY=prague.
 set -e
-: "${ROOT:?run this with: npm run bake}"; cd "$ROOT"; B=tools/bake; P=cities/prague/bake; C=cities/$CITY
+: "${ROOT:?run this with: pnpm run bake}"; cd "$ROOT"; B=tools/bake; P=cities/prague/bake; C=cities/$CITY
 mkdir -p "$G/osm" "$G/overture" "$G/i3s" "$G/ras" "$G/misc" "$OUT" "$ROOT/data"
 V=$ROOT/.geo/venv-prague
 [ -x "$V/bin/python" ] || { uv venv -q --python 3.12 "$V"; uv pip install -q --python "$V/bin/python" -r $P/requirements.txt; }
