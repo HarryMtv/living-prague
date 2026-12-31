@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -14,7 +14,7 @@ describe('rendering & engine invariants', () => {
     const src = fs.readFileSync(path.join(ROOT, 'server/src/main.ts'), 'utf8');
     expect(src).toMatch(/['"]\.glb['"]\s*:\s*['"]model\/gltf-binary['"]/);
     expect(src).toMatch(/connect-src[^;]*blob:/);
-    expect(src).toMatch(/const revalidate = .*city\/landmarks\/manifest\.json/);
+    expect(src).toMatch(/const revalidate =[^;]*city\/landmarks\/manifest\.json/);
     expect(src).toMatch(/const versioned = !revalidate &&/);
   });
 
@@ -135,7 +135,10 @@ describe('rendering & engine invariants', () => {
       const k = `${tx}_${ty}`;
       if (tileCache.has(k)) return tileCache.get(k);
       const p = path.join(ROOT, `web/public/city/b/${k}.bin.gz`);
-      if (!fs.existsSync(p)) { tileCache.set(k, null); return null; }
+      if (!fs.existsSync(p)) {
+        tileCache.set(k, null);
+        return null;
+      }
       const buf = zlib.gunzipSync(fs.readFileSync(p));
       const d = decodeTile(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
       tileCache.set(k, d);
@@ -154,7 +157,8 @@ describe('rendering & engine invariants', () => {
       const lx = typeof lm.x === 'number' ? lm.x : toX(lm.lon);
       const lz = typeof lm.z === 'number' ? lm.z : toZ(lm.lat);
       const rad = ((lm.rotY ?? 0) * Math.PI) / 180;
-      const cs = Math.cos(rad), sn = Math.sin(rad);
+      const cs = Math.cos(rad),
+        sn = Math.sin(rad);
       const [hw, hd] = lm.hideBox as [number, number, number];
       const rxReach = Math.max(40, hw + 25, hd + 25);
       const rxs = (lm.hideNames ?? []).map((s: string) => new RegExp(s, 'i'));
@@ -164,39 +168,57 @@ describe('rendering & engine invariants', () => {
       const ty0 = Math.floor((-lz - Math.max(hw, hd) - 50) / 1000);
       const ty1 = Math.floor((-lz + Math.max(hw, hd) + 50) / 1000);
 
-      for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-        const t = getTile(tx, ty);
-        if (!t) continue;
-        const cx = tx * 1000 + 500, cz = -(ty * 1000 + 500);
-        const names: string[] = t.head.names ?? [];
-        const info: Int16Array = t.s.info;
-        let tileMatched = false;
-        for (let k = 0; k < info.length; k += 7) {
-          const nm = names[info[k + 6]] ?? '';
-          const x0 = cx + info[k] * 0.25, x1 = cx + info[k + 2] * 0.25;
-          const za = cz - info[k + 1] * 0.25, zb = cz - info[k + 3] * 0.25;
-          const z0 = Math.min(za, zb), z1 = Math.max(za, zb);
-          if (nm && rxs.some((rx: RegExp) => rx.test(nm)) && lx >= x0 - rxReach && lx <= x1 + rxReach && lz >= z0 - rxReach && lz <= z1 + rxReach) {
-            tileMatched = true;
-          }
-        }
-        if (!tileMatched) {
+      for (let ty = ty0; ty <= ty1; ty++)
+        for (let tx = tx0; tx <= tx1; tx++) {
+          const t = getTile(tx, ty);
+          if (!t) continue;
+          const cx = tx * 1000 + 500,
+            cz = -(ty * 1000 + 500);
+          const names: string[] = t.head.names ?? [];
+          const info: Int16Array = t.s.info;
+          let tileMatched = false;
           for (let k = 0; k < info.length; k += 7) {
             const nm = names[info[k + 6]] ?? '';
-            if (!nm || /týnská fara|u kamenného zvonu/i.test(nm)) continue;
-            const x0 = cx + info[k] * 0.25, x1 = cx + info[k + 2] * 0.25;
-            const za = cz - info[k + 1] * 0.25, zb = cz - info[k + 3] * 0.25;
-            const z0 = Math.min(za, zb), z1 = Math.max(za, zb);
-            let hits = 0;
-            for (const fx of [0.1, 0.5, 0.9]) for (const fz of [0.1, 0.5, 0.9]) {
-              const px = x0 + (x1 - x0) * fx - lx, pz = z0 + (z1 - z0) * fz - lz;
-              const ox = px * cs - pz * sn, oz = px * sn + pz * cs;
-              if (Math.abs(ox) <= hw && Math.abs(oz) <= hd) hits++;
+            const x0 = cx + info[k] * 0.25,
+              x1 = cx + info[k + 2] * 0.25;
+            const za = cz - info[k + 1] * 0.25,
+              zb = cz - info[k + 3] * 0.25;
+            const z0 = Math.min(za, zb),
+              z1 = Math.max(za, zb);
+            if (
+              nm &&
+              rxs.some((rx: RegExp) => rx.test(nm)) &&
+              lx >= x0 - rxReach &&
+              lx <= x1 + rxReach &&
+              lz >= z0 - rxReach &&
+              lz <= z1 + rxReach
+            ) {
+              tileMatched = true;
             }
-            expect(hits, `${lm.id} hideBox overlaps neighbor "${nm}"`).toBe(0);
+          }
+          if (!tileMatched) {
+            for (let k = 0; k < info.length; k += 7) {
+              const nm = names[info[k + 6]] ?? '';
+              if (!nm || /týnská fara|u kamenného zvonu/i.test(nm)) continue;
+              const x0 = cx + info[k] * 0.25,
+                x1 = cx + info[k + 2] * 0.25;
+              const za = cz - info[k + 1] * 0.25,
+                zb = cz - info[k + 3] * 0.25;
+              const z0 = Math.min(za, zb),
+                z1 = Math.max(za, zb);
+              let hits = 0;
+              for (const fx of [0.1, 0.5, 0.9])
+                for (const fz of [0.1, 0.5, 0.9]) {
+                  const px = x0 + (x1 - x0) * fx - lx,
+                    pz = z0 + (z1 - z0) * fz - lz;
+                  const ox = px * cs - pz * sn,
+                    oz = px * sn + pz * cs;
+                  if (Math.abs(ox) <= hw && Math.abs(oz) <= hd) hits++;
+                }
+              expect(hits, `${lm.id} hideBox overlaps neighbor "${nm}"`).toBe(0);
+            }
           }
         }
-      }
     }
   });
 });

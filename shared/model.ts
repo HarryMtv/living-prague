@@ -10,20 +10,55 @@ import { CITY, type City } from './city.ts';
 
 /** How we know something. Shown to the user; never blur these together. */
 export type Basis =
-  | 'observed'   // reported by a sensor, vehicle or authority
-  | 'estimated'  // extrapolated from observations (e.g. last fix + schedule)
-  | 'scheduled'  // published plan, not confirmed to be happening
+  | 'observed' // reported by a sensor, vehicle or authority
+  | 'estimated' // extrapolated from observations (e.g. last fix + schedule)
+  | 'scheduled' // published plan, not confirmed to be happening
   | 'historical' // a record of something that is over
   | 'simulated'; // representative only, no individual counterpart in reality
 
 export type EntityKind =
-  | 'subway' | 'lightrail' | 'commuter' | 'bus' | 'silverline' | 'ferry' | 'amtrak' | 'shuttle'
-  | 'aircraft' | 'helicopter' | 'vessel'
-  | 'station' | 'bikeshare' | 'camera' | 'parking' | 'ev' | 'bridge' | 'sign' | 'roadsegment'
-  | 'sensor' | 'buoy' | 'gauge' | 'venue' | 'wildlife' | 'satellite' | 'radio' | 'art' | 'place' | 'other';
+  | 'subway'
+  | 'lightrail'
+  | 'commuter'
+  | 'bus'
+  | 'silverline'
+  | 'ferry'
+  | 'amtrak'
+  | 'shuttle'
+  | 'aircraft'
+  | 'helicopter'
+  | 'vessel'
+  | 'station'
+  | 'bikeshare'
+  | 'camera'
+  | 'parking'
+  | 'ev'
+  | 'bridge'
+  | 'sign'
+  | 'roadsegment'
+  | 'sensor'
+  | 'buoy'
+  | 'gauge'
+  | 'venue'
+  | 'wildlife'
+  | 'satellite'
+  | 'radio'
+  | 'art'
+  | 'place'
+  | 'other';
 
 export const MOVING: ReadonlySet<EntityKind> = new Set<EntityKind>([
-  'subway', 'lightrail', 'commuter', 'bus', 'silverline', 'ferry', 'amtrak', 'shuttle', 'aircraft', 'helicopter', 'vessel',
+  'subway',
+  'lightrail',
+  'commuter',
+  'bus',
+  'silverline',
+  'ferry',
+  'amtrak',
+  'shuttle',
+  'aircraft',
+  'helicopter',
+  'vessel',
 ]);
 
 export interface Entity {
@@ -50,12 +85,56 @@ export interface Entity {
 }
 
 export type EventKind =
-  | 'transit-alert' | 'elevator-outage' | 'flight-delay' | 'marine' | 'port-call' | 'bridge'
-  | 'traffic' | 'road-closure' | 'construction' | 'crash' | 'parking' | 'snow-emergency' | 'street-cleaning'
-  | 'weather-alert' | 'emergency-alert' | 'flood' | 'lightning' | 'air-quality' | 'water-quality' | 'power-outage' | 'water-main'
-  | 'crime-report' | 'fire-report' | '311' | 'permit' | 'development' | 'public-meeting' | 'public-works' | 'business'
-  | 'sports' | 'concert' | 'theater' | 'festival' | 'market' | 'museum' | 'university' | 'lecture' | 'parade' | 'fireworks' | 'demonstration' | 'community' | 'film'
-  | 'wildlife' | 'astronomy' | 'satellite-pass' | 'earthquake' | 'internet-outage' | 'launch' | 'news' | 'other';
+  | 'transit-alert'
+  | 'elevator-outage'
+  | 'flight-delay'
+  | 'marine'
+  | 'port-call'
+  | 'bridge'
+  | 'traffic'
+  | 'road-closure'
+  | 'construction'
+  | 'crash'
+  | 'parking'
+  | 'snow-emergency'
+  | 'street-cleaning'
+  | 'weather-alert'
+  | 'emergency-alert'
+  | 'flood'
+  | 'lightning'
+  | 'air-quality'
+  | 'water-quality'
+  | 'power-outage'
+  | 'water-main'
+  | 'crime-report'
+  | 'fire-report'
+  | '311'
+  | 'permit'
+  | 'development'
+  | 'public-meeting'
+  | 'public-works'
+  | 'business'
+  | 'sports'
+  | 'concert'
+  | 'theater'
+  | 'festival'
+  | 'market'
+  | 'museum'
+  | 'university'
+  | 'lecture'
+  | 'parade'
+  | 'fireworks'
+  | 'demonstration'
+  | 'community'
+  | 'film'
+  | 'wildlife'
+  | 'astronomy'
+  | 'satellite-pass'
+  | 'earthquake'
+  | 'internet-outage'
+  | 'launch'
+  | 'news'
+  | 'other';
 
 export interface CityEvent {
   id: string;
@@ -81,7 +160,13 @@ export interface CityEvent {
   props: Record<string, unknown>;
 }
 
-export interface EnvReading { key: string; value: unknown; t: number; source: string; basis: Basis }
+export interface EnvReading {
+  key: string;
+  value: unknown;
+  t: number;
+  source: string;
+  basis: Basis;
+}
 
 export interface Observation {
   id: string;
@@ -102,13 +187,13 @@ export interface Observation {
 
 export type SourceClass = 'live' | 'near-real-time' | 'scheduled' | 'historical' | 'static' | 'simulated';
 export type IntegrationStatus =
-  | 'integrated'      // adapter exists, works with no credentials
-  | 'needs-key'       // adapter exists, dormant until a credential is supplied
-  | 'baked'           // consumed at build time by the geodata pipeline
-  | 'verified'        // endpoint tested and working, not (yet) integrated
-  | 'restricted'      // terms, auth or pricing prevent use
-  | 'unavailable'     // tested and broken / does not exist
-  | 'rejected';       // works, but not worth it or not appropriate
+  | 'integrated' // adapter exists, works with no credentials
+  | 'needs-key' // adapter exists, dormant until a credential is supplied
+  | 'baked' // consumed at build time by the geodata pipeline
+  | 'verified' // endpoint tested and working, not (yet) integrated
+  | 'restricted' // terms, auth or pricing prevent use
+  | 'unavailable' // tested and broken / does not exist
+  | 'rejected'; // works, but not worth it or not appropriate
 
 /** One record in the data source registry (registry/*.json). */
 export interface SourceRecord {

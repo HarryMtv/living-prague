@@ -1,11 +1,11 @@
 #!/bin/sh
 # The worldwide recipe: any place from OpenStreetMap, Overture Maps and open elevation tiles.
-# Run through `npm run bake` (tools/bake.sh), which sets CITY, ROOT, G (downloads) and OUT (tiles).
+# Run through `pnpm run bake` (tools/bake.sh), which sets CITY, ROOT, G (downloads) and OUT (tiles).
 # Needs: uv (or python3.12 + pip), curl, 1 to 2 GB of disk, about 4 GB of memory, 5 to 15 minutes.
 # cities/<CITY>/bake.json must name an OpenStreetMap extract that covers the place:
 #   { "osm": "https://download.geofabrik.de/north-america/us/washington-latest.osm.pbf", "gtfs": ["https://.../gtfs.zip"] }
 set -e
-: "${ROOT:?run this with: npm run bake}"; cd "$ROOT"; B=tools/bake; C=cities/$CITY
+: "${ROOT:?run this with: pnpm run bake}"; cd "$ROOT"; B=tools/bake; C=cities/$CITY
 mkdir -p "$G/osm" "$G/overture" "$G/ras" "$G/misc" "$OUT" "$ROOT/data"
 V=$ROOT/.geo/venv-world
 [ -x "$V/bin/python" ] || { uv venv -q --python 3.12 "$V"; uv pip install -q --python "$V/bin/python" -r $B/requirements.txt; }

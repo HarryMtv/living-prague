@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
@@ -80,16 +80,55 @@ describe('Prague adapter helpers', () => {
 
   it('parses Golemio PID departure boards with line colors, platforms and delays', () => {
     const now = Date.parse('2026-12-16T15:00:00+01:00');
-    const deps = parseDepartures({
-      departures: [
-        { route: { short_name: 'C', type: 1 }, trip: { headsign: 'Letňany' }, stop: { platform_code: '1' }, departure_timestamp: { predicted: '2026-12-16T15:02:00+01:00', scheduled: '2026-12-16T15:02:00+01:00', minutes: '2' }, delay: { is_available: true, minutes: 0 } },
-        { route: { short_name: 'S9', type: 2 }, trip: { headsign: 'Praha-Vysočany' }, stop: { platform_code: '7J' }, departure_timestamp: { predicted: '2026-12-16T15:04:00+01:00', scheduled: '2026-12-16T14:59:00+01:00', minutes: '4' }, delay: { is_available: true, minutes: 5 } },
-        { route: { short_name: '9', type: 0 }, trip: { headsign: 'Cancelled', is_canceled: true }, departure_timestamp: { predicted: '2026-12-16T15:01:00+01:00' } },
-      ],
-    }, now);
+    const deps = parseDepartures(
+      {
+        departures: [
+          {
+            route: { short_name: 'C', type: 1 },
+            trip: { headsign: 'Letňany' },
+            stop: { platform_code: '1' },
+            departure_timestamp: {
+              predicted: '2026-12-16T15:02:00+01:00',
+              scheduled: '2026-12-16T15:02:00+01:00',
+              minutes: '2',
+            },
+            delay: { is_available: true, minutes: 0 },
+          },
+          {
+            route: { short_name: 'S9', type: 2 },
+            trip: { headsign: 'Praha-Vysočany' },
+            stop: { platform_code: '7J' },
+            departure_timestamp: {
+              predicted: '2026-12-16T15:04:00+01:00',
+              scheduled: '2026-12-16T14:59:00+01:00',
+              minutes: '4',
+            },
+            delay: { is_available: true, minutes: 5 },
+          },
+          {
+            route: { short_name: '9', type: 0 },
+            trip: { headsign: 'Cancelled', is_canceled: true },
+            departure_timestamp: { predicted: '2026-12-16T15:01:00+01:00' },
+          },
+        ],
+      },
+      now,
+    );
     expect(deps).toHaveLength(2);
-    expect(deps[0]).toMatchObject({ color: '#CF003D', headsign: 'C · Letňany (1)', minutes: 2, status: '', basis: 'estimated' });
-    expect(deps[1]).toMatchObject({ color: '#251E62', headsign: 'S9 · Praha-Vysočany (7J)', minutes: 4, status: '+5 min', basis: 'estimated' });
+    expect(deps[0]).toMatchObject({
+      color: '#CF003D',
+      headsign: 'C · Letňany (1)',
+      minutes: 2,
+      status: '',
+      basis: 'estimated',
+    });
+    expect(deps[1]).toMatchObject({
+      color: '#251E62',
+      headsign: 'S9 · Praha-Vysočany (7J)',
+      minutes: 4,
+      status: '+5 min',
+      basis: 'estimated',
+    });
     expect(routeColor('A', 1)).toBe('#00A562');
     expect(routeColor('B', 1)).toBe('#F8B322');
   });
@@ -119,8 +158,10 @@ describe.skipIf(!existsSync(city + '/meta.json') || tilesCity() !== 'prague')('b
   it('puts Petřín Hill well above the Vltava at Charles Bridge', () => {
     const z = gunzipSync(readFileSync(city + '/height.bin.gz'));
     const h = decodeHeight(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength) as ArrayBuffer, meta.gw, meta.gh);
-    const at = (lat: number, lon: number) => h[Math.round((-toZ(lat) - meta.gn0) / meta.cell) * meta.gw + Math.round((toX(lon) - meta.gx0) / meta.cell)] / 16;
-    const petrin = at(50.0835, 14.3951), vltava = at(50.0865, 14.4114);
+    const at = (lat: number, lon: number) =>
+      h[Math.round((-toZ(lat) - meta.gn0) / meta.cell) * meta.gw + Math.round((toX(lon) - meta.gx0) / meta.cell)] / 16;
+    const petrin = at(50.0835, 14.3951),
+      vltava = at(50.0865, 14.4114);
     expect(petrin).toBeGreaterThan(280);
     expect(vltava).toBeLessThan(210);
     expect(petrin - vltava).toBeGreaterThan(80);
@@ -140,7 +181,10 @@ describe.skipIf(!existsSync(city + '/meta.json') || tilesCity() !== 'prague')('b
   it('indexes Prague historical plans (1791–1944) and aerial orthophotos (1938–2025)', () => {
     const pastPath = join(city, 'past/maps.json');
     expect(existsSync(pastPath)).toBe(true);
-    const past = JSON.parse(readFileSync(pastPath, 'utf8')) as { v: string; maps: { id: string; year: number; url: string; b: number[]; z: number[]; photo: boolean }[] };
+    const past = JSON.parse(readFileSync(pastPath, 'utf8')) as {
+      v: string;
+      maps: { id: string; year: number; url: string; b: number[]; z: number[]; photo: boolean }[];
+    };
     expect(past.maps.length).toBeGreaterThanOrEqual(20);
     expect(past.maps[0].year).toBeLessThanOrEqual(1800);
     expect(past.maps.at(-1)!.year).toBeGreaterThanOrEqual(2024);
@@ -174,7 +218,10 @@ describe.skipIf(!existsSync(city + '/meta.json') || tilesCity() !== 'prague')('b
       const bBuf = gunzipSync(readFileSync(join(city, `b/${tx}_${ty}.bin.gz`)));
       const tile = decodeTile(bBuf.buffer.slice(bBuf.byteOffset, bBuf.byteOffset + bBuf.byteLength) as ArrayBuffer);
       const I = tile.s.info as Int16Array;
-      const rec = JSON.parse(gunzipSync(readFileSync(join(city, `r/${tx}_${ty}.json.gz`))).toString()) as { p: { a?: string }[]; b: number[] };
+      const rec = JSON.parse(gunzipSync(readFileSync(join(city, `r/${tx}_${ty}.json.gz`))).toString()) as {
+        p: { a?: string }[];
+        b: number[];
+      };
       expect(rec.b.length).toBe(I.length / 7);
       const bIdx = rec.b.findIndex((ri) => ri >= 0 && rec.p[ri]?.a === addr);
       expect(bIdx).toBeGreaterThanOrEqual(0);
@@ -185,7 +232,9 @@ describe.skipIf(!existsSync(city + '/meta.json') || tilesCity() !== 'prague')('b
     check(0, 2, 'Tusarova 1384/25', 50.10206, 14.44829);
     check(-2, 1, 'Staroměstské náměstí 1/3', 50.08696, 14.42028);
     check(-2, -1, 'Rašínovo nábřeží 1981/80', 50.07541, 14.41411);
-    const tile03 = JSON.parse(gunzipSync(readFileSync(join(city, 'r/0_3.json.gz'))).toString()) as { p: { a?: string }[] };
+    const tile03 = JSON.parse(gunzipSync(readFileSync(join(city, 'r/0_3.json.gz'))).toString()) as {
+      p: { a?: string }[];
+    };
     expect(tile03.p.some((r) => r.a === 'Tusarova 1384/25')).toBe(false);
   });
 
@@ -206,7 +255,11 @@ describe.skipIf(!existsSync(city + '/meta.json') || tilesCity() !== 'prague')('b
   it('bakes per-vertex building years across near/mid/far LOD tiles for Prague through the centuries', () => {
     const yMeta = join(city, 'years/meta.json');
     expect(existsSync(yMeta)).toBe(true);
-    const meta = JSON.parse(readFileSync(yMeta, 'utf8')) as { from: number; to: number; tiles: Record<string, string[]> };
+    const meta = JSON.parse(readFileSync(yMeta, 'utf8')) as {
+      from: number;
+      to: number;
+      tiles: Record<string, string[]>;
+    };
     expect(meta.from).toBeLessThanOrEqual(1800);
     expect(meta.to).toBeGreaterThanOrEqual(2025);
     expect(meta.tiles.b.length).toBeGreaterThan(500);
@@ -219,19 +272,29 @@ describe.skipIf(!existsSync(city + '/meta.json') || tilesCity() !== 'prague')('b
     const tile = decodeTile(bBuf.buffer.slice(bBuf.byteOffset, bBuf.byteOffset + bBuf.byteLength) as ArrayBuffer);
     const pos = tile.s.p as Int16Array;
     const I = tile.s.info as Int16Array;
-    const rec = JSON.parse(gunzipSync(readFileSync(join(city, 'r/-2_-1.json.gz'))).toString()) as { p: { a?: string; y?: number }[]; b: number[] };
+    const rec = JSON.parse(gunzipSync(readFileSync(join(city, 'r/-2_-1.json.gz'))).toString()) as {
+      p: { a?: string; y?: number }[];
+      b: number[];
+    };
     const bIdx = rec.b.findIndex((ri) => ri >= 0 && rec.p[ri]?.a === 'Rašínovo nábřeží 1981/80');
     expect(bIdx).toBeGreaterThanOrEqual(0);
     const expectedYear = rec.p[rec.b[bIdx]].y!;
     expect(expectedYear).toBe(1994);
     const yBuf = gunzipSync(readFileSync(join(city, 'years/b/-2_-1.bin.gz')));
     const runs = new Uint16Array(yBuf.buffer, yBuf.byteOffset, yBuf.byteLength / 2);
-    const x0 = I[bIdx * 7] / 4 - 1, n0 = I[bIdx * 7 + 1] / 4 - 1, x1 = I[bIdx * 7 + 2] / 4 + 1, n1 = I[bIdx * 7 + 3] / 4 + 1;
-    let v = 0, inside = 0, matched = 0;
+    const x0 = I[bIdx * 7] / 4 - 1,
+      n0 = I[bIdx * 7 + 1] / 4 - 1,
+      x1 = I[bIdx * 7 + 2] / 4 + 1,
+      n1 = I[bIdx * 7 + 3] / 4 + 1;
+    let v = 0,
+      inside = 0,
+      matched = 0;
     for (let i = 0; i + 1 < runs.length; i += 2) {
-      const cnt = runs[i], yr = runs[i + 1];
+      const cnt = runs[i],
+        yr = runs[i + 1];
       for (let end = v + cnt; v < end; v++) {
-        const vx = pos[v * 4] / 16, vn = -pos[v * 4 + 2] / 16;
+        const vx = pos[v * 4] / 16,
+          vn = -pos[v * 4 + 2] / 16;
         if (vx >= x0 && vx <= x1 && vn >= n0 && vn <= n1) {
           inside++;
           if (yr === expectedYear) matched++;
@@ -246,10 +309,27 @@ describe.skipIf(!existsSync(city + '/meta.json') || tilesCity() !== 'prague')('b
 describe('Prague intelligence rules', () => {
   const now = Date.now();
   const ev = (id: string, o: Partial<CityEvent>): CityEvent => ({
-    id, kind: 'transit-alert', source: 'pid-alerts', title: 'Tram 22 delayed', t: now - 3e5, severity: 1, basis: 'observed', props: {}, ...o,
+    id,
+    kind: 'transit-alert',
+    source: 'pid-alerts',
+    title: 'Tram 22 delayed',
+    t: now - 3e5,
+    severity: 1,
+    basis: 'observed',
+    props: {},
+    ...o,
   });
   const en = (id: string, o: Partial<Entity>): Entity => ({
-    id, kind: 'aircraft', source: 'aircraft', label: 'A', lat: 50.10, lon: 14.28, t: now, basis: 'observed', props: {}, ...o,
+    id,
+    kind: 'aircraft',
+    source: 'aircraft',
+    label: 'A',
+    lat: 50.1,
+    lon: 14.28,
+    t: now,
+    basis: 'observed',
+    props: {},
+    ...o,
   });
   const run = (f: (s: Store) => void) => {
     const s = new Store();
@@ -259,15 +339,35 @@ describe('Prague intelligence rules', () => {
   };
 
   it('says nothing about a calm day', () => {
-    expect(run((s) => {
-      s.setEnv({ key: 'weather', value: { gustMps: 4, tempC: 12, windMps: 3, cloud: 0.2 }, t: now, source: 'weather-now', basis: 'observed' });
-      s.setEnv({ key: 'air', value: { aqi: 22, pm10: 12, pm25: 6, category: 'Fair' }, t: now, source: 'air-quality', basis: 'observed' });
-    })).toEqual([]);
+    expect(
+      run((s) => {
+        s.setEnv({
+          key: 'weather',
+          value: { gustMps: 4, tempC: 12, windMps: 3, cloud: 0.2 },
+          t: now,
+          source: 'weather-now',
+          basis: 'observed',
+        });
+        s.setEnv({
+          key: 'air',
+          value: { aqi: 22, pm10: 12, pm25: 6, category: 'Fair' },
+          t: now,
+          source: 'air-quality',
+          basis: 'observed',
+        });
+      }),
+    ).toEqual([]);
   });
 
   it('links rough weather with PID disruptions as correlation, never cause', () => {
     const obs = run((s) => {
-      s.setEnv({ key: 'weather', value: { gustMps: 20, text: 'Windy' }, t: now, source: 'weather-now', basis: 'observed' });
+      s.setEnv({
+        key: 'weather',
+        value: { gustMps: 20, text: 'Windy' },
+        t: now,
+        source: 'weather-now',
+        basis: 'observed',
+      });
       s.putEvent(ev('pid-alerts:1', { title: 'Omezení tramvajového provozu', severity: 2 }));
     }).find((x) => x.id === 'storm');
     expect(obs?.certainty).toBe('correlation');
@@ -276,7 +376,16 @@ describe('Prague intelligence rules', () => {
 
   it('reports Vltava flood stage and correlates with ferry disruption', () => {
     const obs = run((s) => {
-      s.putEntity(en('chmi-vltava:0-203-1-200100', { kind: 'gauge', source: 'chmi-vltava', label: 'Vltava – Praha - Chuchle', lat: 50.0275, lon: 14.3969, props: { floodStage: 1, status: 'Flood watch (1st degree SPA)' } }));
+      s.putEntity(
+        en('chmi-vltava:0-203-1-200100', {
+          kind: 'gauge',
+          source: 'chmi-vltava',
+          label: 'Vltava – Praha - Chuchle',
+          lat: 50.0275,
+          lon: 14.3969,
+          props: { floodStage: 1, status: 'Flood watch (1st degree SPA)' },
+        }),
+      );
       s.putEvent(ev('pid-alerts:ferry', { title: 'Přívoz P2 mimo provoz', severity: 1 }));
     }).find((x) => x.id === 'vltava-flood');
     expect(obs?.certainty).toBe('correlation');
@@ -286,7 +395,13 @@ describe('Prague intelligence rules', () => {
   it('correlates elevated PM10 with calm wind', () => {
     const obs = run((s) => {
       s.setEnv({ key: 'weather', value: { windMps: 1.1, tempC: 2 }, t: now, source: 'weather-now', basis: 'observed' });
-      s.setEnv({ key: 'air', value: { aqi: 75, pm10: 68, pm25: 34, category: 'Poor' }, t: now, source: 'air-quality', basis: 'observed' });
+      s.setEnv({
+        key: 'air',
+        value: { aqi: 75, pm10: 68, pm25: 34, category: 'Poor' },
+        t: now,
+        source: 'air-quality',
+        basis: 'observed',
+      });
     }).find((x) => x.id === 'air-elevated');
     expect(obs?.certainty).toBe('correlation');
     expect(obs?.text).toMatch(/PM10 68/);

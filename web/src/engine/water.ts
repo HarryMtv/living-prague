@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 
-const FRAG = COMMON_FRAG + /* glsl */ `
+const FRAG =
+  COMMON_FRAG +
+  /* glsl */ `
 varying vec3 vW; varying vec2 vL;
 uniform float uMode,uMaskLo,uInland; uniform sampler2D uShore,uReflTex; uniform vec4 uShoreBox; uniform vec2 uRes;
 
@@ -56,10 +58,29 @@ void main(){
   if(uXray>.01) c=mix(c,c*.3+vec3(.008,.016,.026),uXray);
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
 }`;
-const VERT = COMMON_VERT + 'attribute vec4 pos4; varying vec3 vW; varying vec2 vL; void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vL=pos4.xz*2047.9375; gl_Position=projectionMatrix*viewMatrix*w; }';
-export const shore = { uShore: { value: null as THREE.Texture | null }, uShoreBox: { value: new THREE.Vector4(0, 0, 1, 1) } };
+const VERT =
+  COMMON_VERT +
+  'attribute vec4 pos4; varying vec3 vW; varying vec2 vL; void main(){ vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vL=pos4.xz*2047.9375; gl_Position=projectionMatrix*viewMatrix*w; }';
+export const shore = {
+  uShore: { value: null as THREE.Texture | null },
+  uShoreBox: { value: new THREE.Vector4(0, 0, 1, 1) },
+};
 export function waterMaterial(kind: 'sea' | 'inland' | 'far') {
-  const m = new THREE.ShaderMaterial({ uniforms: { ...U, ...shore, uInland: { value: kind === 'sea' ? 0 : 1 }, uMode: { value: kind === 'far' ? 2 : 0 }, uMaskLo: { value: 0 } }, vertexShader: VERT, fragmentShader: FRAG });
-  if (kind === 'sea') { m.polygonOffset = true; m.polygonOffsetFactor = 2.5; m.polygonOffsetUnits = 16; } else m.side = THREE.DoubleSide;
+  const m = new THREE.ShaderMaterial({
+    uniforms: {
+      ...U,
+      ...shore,
+      uInland: { value: kind === 'sea' ? 0 : 1 },
+      uMode: { value: kind === 'far' ? 2 : 0 },
+      uMaskLo: { value: 0 },
+    },
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+  });
+  if (kind === 'sea') {
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = 2.5;
+    m.polygonOffsetUnits = 16;
+  } else m.side = THREE.DoubleSide;
   return m;
 }

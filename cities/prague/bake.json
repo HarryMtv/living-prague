@@ -1,8 +1,6 @@
 {
   "osm": "https://download.geofabrik.de/europe/czech-republic/stredocesky/stredocesky-latest.osm.pbf",
-  "gtfs": [
-    "https://data.pid.cz/PID_GTFS.zip"
-  ],
+  "gtfs": ["https://data.pid.cz/PID_GTFS.zip"],
   "fresh": ["Vltava", "Berounka", "Botič", "Rokytka"],
   "landmarks": [
     ["Pražský hrad|Prague Castle|Katedrála sv\\.? Víta|St\\.? Vitus", "stone", 0],
@@ -10,6 +8,10 @@
     ["Rudolfinum|Národní muzeum|National Museum|Obecní dům", "civic", 0],
     ["Tančící dům|Dancing House", "glass", 2],
     ["Žižkovská televizní věž|Žižkov Television Tower|Petřínská rozhledna|Petřín", "structure", 9],
-    ["Staroměstská radnice|Týnský chrám|Chrám sv\\.? Mikuláše|Kostel sv\\.? Mikuláše|Bazilika sv\\.? Petra a Pavla", "stone", 3]
+    [
+      "Staroměstská radnice|Týnský chrám|Chrám sv\\.? Mikuláše|Kostel sv\\.? Mikuláše|Bazilika sv\\.? Petra a Pavla",
+      "stone",
+      3
+    ]
   ]
 }

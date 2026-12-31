@@ -2,7 +2,7 @@
 # Package the baked city for a release or for copying to a server:  tools/pack-city.sh
 set -e
 cd "$(dirname "$0")/.."; . tools/city.sh
-V=$(sed -n 's/.*"v":"\([0-9a-f]*\)".*/\1/p' "$TILES/meta.json"); [ -n "$V" ] || { echo "no baked city; run npm run bake"; exit 1; }
+V=$(sed -n 's/.*"v":"\([0-9a-f]*\)".*/\1/p' "$TILES/meta.json"); [ -n "$V" ] || { echo "no baked city; run pnpm run bake"; exit 1; }
 [ "$(tiles_city)" = "$CITY" ] || { echo "the tiles in $TILES are for $(tiles_city), not $CITY"; exit 1; }
 mkdir -p release; F=living-$CITY-city-$V.tar
 tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf "release/$F" -C "$(dirname "$TILES")" city

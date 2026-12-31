@@ -1,24 +1,54 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  CRIME_RAMP, HEATMAP_SIZE, cellMetrics, cellPercentile, computeScores, crimePeriod, crimeTrend, detectPreset,
-  normalizationCeiling, pickNearestCell, presetMask, rasterizeHeatmap, validCrimeData, worldToPixel, worldToUv,
-  type CrimeData, type CrimeCell,
+  CRIME_RAMP,
+  HEATMAP_SIZE,
+  cellMetrics,
+  cellPercentile,
+  computeScores,
+  crimePeriod,
+  crimeTrend,
+  detectPreset,
+  normalizationCeiling,
+  pickNearestCell,
+  presetMask,
+  rasterizeHeatmap,
+  validCrimeData,
+  worldToPixel,
+  worldToUv,
+  type CrimeData,
+  type CrimeCell,
 } from '../web/src/live/crime-math.ts';
 import { crimeClassLabel, getLang, setLang, t } from '../web/src/ui/i18n.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const DATA: CrimeData = JSON.parse(fs.readFileSync(path.join(ROOT, 'cities/prague/static/city/crime/data.json'), 'utf8'));
+const DATA: CrimeData = JSON.parse(
+  fs.readFileSync(path.join(ROOT, 'cities/prague/static/city/crime/data.json'), 'utf8'),
+);
 
 function fixture(cells: CrimeCell[], extra: Partial<CrimeData> = {}): CrimeData {
   return {
-    v: 1, period: ['2025-10', '2026-10'], bounds: [-1000, -1000, 1000, 1000], cellRadiusM: 100,
-    popSource: 'test', bayesK: 500, weights: [0.2, 2, 2, 4, 2, 6, 10, 4, 1.5, 6, 10, 10],
-    classes: DATA.classes.slice(), cells, ...extra,
+    v: 1,
+    period: ['2025-10', '2026-10'],
+    bounds: [-1000, -1000, 1000, 1000],
+    cellRadiusM: 100,
+    popSource: 'test',
+    bayesK: 500,
+    weights: [0.2, 2, 2, 4, 2, 6, 10, 4, 1.5, 6, 10, 10],
+    classes: DATA.classes.slice(),
+    cells,
+    ...extra,
   };
 }
-const cell = (x: number, z: number, counts: Partial<Record<number, number>>, total?: number, pop = 100, trend: number | null = null): CrimeCell => {
+const cell = (
+  x: number,
+  z: number,
+  counts: Partial<Record<number, number>>,
+  total?: number,
+  pop = 100,
+  trend: number | null = null,
+): CrimeCell => {
   const c = Array(12).fill(0) as number[];
   for (const [i, v] of Object.entries(counts)) c[+i] = v as number;
   const sum = total ?? c.reduce((a, b) => a + b, 0);
@@ -27,19 +57,32 @@ const cell = (x: number, z: number, counts: Partial<Record<number, number>>, tot
 
 describe('crime presets & masks', () => {
   it('defines the five presets and detects them', () => {
-    const serious = presetMask('serious'), all = presetMask('all'), prop = presetMask('property'), violent = presetMask('violent'), minor = presetMask('minor');
-    expect(serious[0]).toBe(false); expect(serious.slice(1).every(Boolean)).toBe(true);
+    const serious = presetMask('serious'),
+      all = presetMask('all'),
+      prop = presetMask('property'),
+      violent = presetMask('violent'),
+      minor = presetMask('minor');
+    expect(serious[0]).toBe(false);
+    expect(serious.slice(1).every(Boolean)).toBe(true);
     expect(all.every(Boolean)).toBe(true);
-    expect(prop.map((v, i) => v ? i : -1).filter((i) => i >= 0)).toEqual([1, 2, 3, 4]);
-    expect(violent.map((v, i) => v ? i : -1).filter((i) => i >= 0)).toEqual([5, 6, 9, 10, 11]);
-    expect(minor.map((v, i) => v ? i : -1).filter((i) => i >= 0)).toEqual([0]);
-    for (const id of ['serious', 'all', 'property', 'violent', 'minor'] as const) expect(detectPreset(presetMask(id))).toBe(id);
+    expect(prop.map((v, i) => (v ? i : -1)).filter((i) => i >= 0)).toEqual([1, 2, 3, 4]);
+    expect(violent.map((v, i) => (v ? i : -1)).filter((i) => i >= 0)).toEqual([5, 6, 9, 10, 11]);
+    expect(minor.map((v, i) => (v ? i : -1)).filter((i) => i >= 0)).toEqual([0]);
+    for (const id of ['serious', 'all', 'property', 'violent', 'minor'] as const)
+      expect(detectPreset(presetMask(id))).toBe(id);
   });
   it('falls back to custom for any other combination', () => {
-    const m = presetMask('serious'); m[2] = false;
+    const m = presetMask('serious');
+    m[2] = false;
     expect(detectPreset(m)).toBe('custom');
     expect(detectPreset(Array(12).fill(false))).toBe('custom');
-    expect(detectPreset(Array(12).fill(true).map((_, i) => i % 2 === 0))).toBe('custom');
+    expect(
+      detectPreset(
+        Array(12)
+          .fill(true)
+          .map((_, i) => i % 2 === 0),
+      ),
+    ).toBe('custom');
     expect(detectPreset([])).toBe('custom');
     expect(detectPreset([true, false])).toBe('custom');
     expect(detectPreset(Array(14).fill(true))).toBe('custom');
@@ -91,7 +134,8 @@ describe('crime heatmap rasterizer & orientation', () => {
     expect(worldToUv(b, 1000, 1000)).toEqual([1, 1]);
     expect(worldToPixel(b, -1000, -1000, 512)).toEqual([0, 0]);
     expect(worldToPixel(b, 1000, 1000, 512)).toEqual([511, 511]);
-    const [nx, ny] = worldToPixel(b, -1000, -1000, 512), [sx, sy] = worldToPixel(b, -1000, 1000, 512);
+    const [nx, ny] = worldToPixel(b, -1000, -1000, 512),
+      [sx, sy] = worldToPixel(b, -1000, 1000, 512);
     expect(ny).toBeLessThan(sy);
     expect(nx).toBe(sx);
   });
@@ -110,12 +154,14 @@ describe('crime heatmap rasterizer & orientation', () => {
     const rgbaN = rasterizeHeatmap(north, presetMask('serious'), 'harm');
     const rgbaS = rasterizeHeatmap(south, presetMask('serious'), 'harm');
     const alphaAt = (buf: Uint8Array, px: number, py: number) => buf[(py * HEATMAP_SIZE + px) * 4 + 3];
-    const [nx, ny] = worldToPixel(b, -800, -800), [sx, sy] = worldToPixel(b, -800, 800);
+    const [nx, ny] = worldToPixel(b, -800, -800),
+      [sx, sy] = worldToPixel(b, -800, 800);
     expect(alphaAt(rgbaN, nx, ny)).toBeGreaterThan(100);
     expect(alphaAt(rgbaS, sx, sy)).toBeGreaterThan(100);
     expect(alphaAt(rgbaN, sx, sy)).toBe(0);
     expect(alphaAt(rgbaS, nx, ny)).toBe(0);
-    expect(ny).toBeLessThan(HEATMAP_SIZE / 2); expect(sy).toBeGreaterThan(HEATMAP_SIZE / 2);
+    expect(ny).toBeLessThan(HEATMAP_SIZE / 2);
+    expect(sy).toBeGreaterThan(HEATMAP_SIZE / 2);
   });
   it('uses a 4-stop palette and fades below the alpha floor', () => {
     expect(CRIME_RAMP).toEqual(['#2ba89e', '#e5c95c', '#ee7a2d', '#d9343a']);
@@ -182,7 +228,8 @@ describe('crime picking & percentile', () => {
     expect(cellPercentile(d, 3, mask, 'raw')).toBe(75);
     expect(cellPercentile(d, 1, mask, 'raw')).toBe(100);
     expect(cellPercentile(d, 0, presetMask('minor'), 'raw')).toBe(0);
-    const p1 = cellPercentile(d, 1, mask, 'harm'), p2 = cellPercentile(d, 3, mask, 'harm');
+    const p1 = cellPercentile(d, 1, mask, 'harm'),
+      p2 = cellPercentile(d, 3, mask, 'harm');
     expect(p1).toBeGreaterThanOrEqual(p2);
   });
   it('handles empty datasets and out-of-range percentile indices safely', () => {
@@ -195,29 +242,39 @@ describe('crime picking & percentile', () => {
   it('handles empty or degenerate bounds in rasterizeHeatmap without NaN', () => {
     const empty = rasterizeHeatmap(fixture([]), presetMask('serious'), 'harm');
     expect(empty.every((v) => v === 0)).toBe(true);
-    const flat = rasterizeHeatmap(fixture([cell(0, 0, { 6: 5 })], { bounds: [0, 0, 0, 0] }), presetMask('serious'), 'harm');
+    const flat = rasterizeHeatmap(
+      fixture([cell(0, 0, { 6: 5 })], { bounds: [0, 0, 0, 0] }),
+      presetMask('serious'),
+      'harm',
+    );
     expect(flat.every((v) => v === 0)).toBe(true);
   });
   it('central Prague heatmap preserves gradient contrast instead of clipping >90% to solid red', () => {
     const rgba = rasterizeHeatmap(DATA, presetMask('serious'), 'harm');
     const [x0, y0] = worldToPixel(DATA.bounds, -3200, -3300);
     const [x1, y1] = worldToPixel(DATA.bounds, 800, 700);
-    let tot = 0, satRed = 0;
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const i = (y * HEATMAP_SIZE + x) * 4;
-      if (rgba[i + 3] === 0) continue;
-      tot++;
-      if (rgba[i] >= 216 && rgba[i + 1] <= 53 && rgba[i + 2] <= 59) satRed++;
-    }
+    let tot = 0,
+      satRed = 0;
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const i = (y * HEATMAP_SIZE + x) * 4;
+        if (rgba[i + 3] === 0) continue;
+        tot++;
+        if (rgba[i] >= 216 && rgba[i + 1] <= 53 && rgba[i + 2] <= 59) satRed++;
+      }
     expect(satRed / tot).toBeLessThan(0.5);
   });
   it('keeps the sparse Zbraně class soft on Harm Index instead of saturating to warning red', () => {
-    const mask = Array(12).fill(false); mask[11] = true;
+    const mask = Array(12).fill(false);
+    mask[11] = true;
     const rgba = rasterizeHeatmap(DATA, mask, 'harm');
-    let painted = 0, maxAlpha = 0, nearRed = 0;
+    let painted = 0,
+      maxAlpha = 0,
+      nearRed = 0;
     for (let i = 0; i < rgba.length; i += 4) {
       if (!rgba[i + 3]) continue;
-      painted++; maxAlpha = Math.max(maxAlpha, rgba[i + 3]);
+      painted++;
+      maxAlpha = Math.max(maxAlpha, rgba[i + 3]);
       if (rgba[i] > 210 && rgba[i + 1] < 70 && rgba[i + 2] < 70) nearRed++;
     }
     expect(painted).toBeGreaterThan(0);
@@ -228,9 +285,16 @@ describe('crime picking & percentile', () => {
     const runs: [number, number, number][] = [];
     for (let y = 0; y < 256; y++) runs.push([y, 0, 255]); // north-west quadrant is water
     const b: [number, number, number, number] = [-1000, -1000, 1000, 1000];
-    const d = fixture([cell(-700, -700, { 6: 10 }), cell(700, 700, { 6: 10 })], { bounds: b, cellRadiusM: 80, water: { v: 1, box: b, size: 512, runs } });
+    const d = fixture([cell(-700, -700, { 6: 10 }), cell(700, 700, { 6: 10 })], {
+      bounds: b,
+      cellRadiusM: 80,
+      water: { v: 1, box: b, size: 512, runs },
+    });
     const rgba = rasterizeHeatmap(d, presetMask('serious'), 'harm');
-    const alphaAt = (x: number, z: number) => { const [px, py] = worldToPixel(b, x, z); return rgba[(py * HEATMAP_SIZE + px) * 4 + 3]; };
+    const alphaAt = (x: number, z: number) => {
+      const [px, py] = worldToPixel(b, x, z);
+      return rgba[(py * HEATMAP_SIZE + px) * 4 + 3];
+    };
     expect(alphaAt(-700, -700)).toBe(0);
     expect(alphaAt(700, 700)).toBeGreaterThan(50);
   });
@@ -238,20 +302,48 @@ describe('crime picking & percentile', () => {
     expect(validCrimeData(DATA)).toBe(true);
     const clone = () => JSON.parse(JSON.stringify(DATA));
     const bad: any[] = [];
-    const noPeriod = clone(); delete noPeriod.period; bad.push(noPeriod);
-    const shortPeriod = clone(); shortPeriod.period = ['2025-10']; bad.push(shortPeriod);
-    const badPeriodPart = clone(); badPeriodPart.period = ['2025-10', 123]; bad.push(badPeriodPart);
-    const nullCell = clone(); nullCell.cells = [null]; bad.push(nullCell);
-    const shortCell = clone(); shortCell.cells = [[0, 0, 1, 0, null]]; bad.push(shortCell);
-    const badX = clone(); badX.cells[0][0] = 'x'; bad.push(badX);
-    const badTrend = clone(); badTrend.cells[0][4] = 'x'; bad.push(badTrend);
-    const badCount = clone(); badCount.cells[0][5] = 'x'; bad.push(badCount);
-    const missingCount = clone(); missingCount.cells[0].length = 8; bad.push(missingCount);
-    const badWeight = clone(); badWeight.weights[0] = 'x'; bad.push(badWeight);
-    const shortWeights = clone(); shortWeights.weights = [1]; bad.push(shortWeights);
-    const badClass = clone(); badClass.classes[0] = 5; bad.push(badClass);
-    const badWaterBox = clone(); badWaterBox.water = { v: 1, box: [0, 0, 0, 0], size: 512, runs: [] }; bad.push(badWaterBox);
-    const badWaterRun = clone(); badWaterRun.water.runs = [[0, 'a', 2]]; bad.push(badWaterRun);
+    const noPeriod = clone();
+    delete noPeriod.period;
+    bad.push(noPeriod);
+    const shortPeriod = clone();
+    shortPeriod.period = ['2025-10'];
+    bad.push(shortPeriod);
+    const badPeriodPart = clone();
+    badPeriodPart.period = ['2025-10', 123];
+    bad.push(badPeriodPart);
+    const nullCell = clone();
+    nullCell.cells = [null];
+    bad.push(nullCell);
+    const shortCell = clone();
+    shortCell.cells = [[0, 0, 1, 0, null]];
+    bad.push(shortCell);
+    const badX = clone();
+    badX.cells[0][0] = 'x';
+    bad.push(badX);
+    const badTrend = clone();
+    badTrend.cells[0][4] = 'x';
+    bad.push(badTrend);
+    const badCount = clone();
+    badCount.cells[0][5] = 'x';
+    bad.push(badCount);
+    const missingCount = clone();
+    missingCount.cells[0].length = 8;
+    bad.push(missingCount);
+    const badWeight = clone();
+    badWeight.weights[0] = 'x';
+    bad.push(badWeight);
+    const shortWeights = clone();
+    shortWeights.weights = [1];
+    bad.push(shortWeights);
+    const badClass = clone();
+    badClass.classes[0] = 5;
+    bad.push(badClass);
+    const badWaterBox = clone();
+    badWaterBox.water = { v: 1, box: [0, 0, 0, 0], size: 512, runs: [] };
+    bad.push(badWaterBox);
+    const badWaterRun = clone();
+    badWaterRun.water.runs = [[0, 'a', 2]];
+    bad.push(badWaterRun);
     for (const payload of bad) expect(validCrimeData(payload), JSON.stringify(payload).slice(0, 80)).toBe(false);
     expect(crimePeriod(undefined as any)).toBe('');
     expect(crimePeriod(['bad'] as any)).toBe('');
@@ -283,9 +375,30 @@ describe('crime i18n & localization', () => {
   });
   it('keeps UI labels localized without reusing homonym keys', () => {
     setLang('cs');
-    const keys = ['Harm Index', 'Per 1,000', 'Raw count', 'Crimes (excl. minor)', 'All incidents', 'Property & theft', 'Violent & safety', 'Minor offenses', 'Categories', 'Lower', 'Higher', 'Safety heatmap', 'Uninhabited or outside city', 'Reported incidents'];
-    for (const k of keys) { const v = t(k); expect(v, k).not.toBe(k); expect(v.length).toBeGreaterThan(0); }
-    const clear = t('Clear all'), stop = t('Stop'), underground = t('Underground');
+    const keys = [
+      'Harm Index',
+      'Per 1,000',
+      'Raw count',
+      'Crimes (excl. minor)',
+      'All incidents',
+      'Property & theft',
+      'Violent & safety',
+      'Minor offenses',
+      'Categories',
+      'Lower',
+      'Higher',
+      'Safety heatmap',
+      'Uninhabited or outside city',
+      'Reported incidents',
+    ];
+    for (const k of keys) {
+      const v = t(k);
+      expect(v, k).not.toBe(k);
+      expect(v.length).toBeGreaterThan(0);
+    }
+    const clear = t('Clear all'),
+      stop = t('Stop'),
+      underground = t('Underground');
     expect(t('Crimes (excl. minor)')).not.toBe(clear);
     expect(t('All incidents')).not.toBe(stop);
     expect(t('Harm Index')).not.toBe(underground);
@@ -313,17 +426,32 @@ describe('baked Prague crime data.json', () => {
     expect(DATA.water?.runs.length).toBeGreaterThan(100);
     expect(DATA.water?.size).toBe(512);
     expect(DATA.cells).toHaveLength(2616);
-    let total = 0, withPop = 0, zeroPop = 0, trends = 0;
+    let total = 0,
+      withPop = 0,
+      zeroPop = 0,
+      trends = 0;
     const classTotals = Array(12).fill(0) as number[];
     for (const c of DATA.cells) {
       expect(c).toHaveLength(17);
       expect(Number.isFinite(c[0]) && Number.isFinite(c[1])).toBe(true);
       expect(c[2]).toBeGreaterThan(0);
       expect(c[3]).toBeGreaterThanOrEqual(0);
-      if (c[3] > 0) withPop++; else zeroPop++;
-      if (c[4] !== null) { trends++; expect(Number.isInteger(c[4])).toBe(true); expect(c[4]).toBeGreaterThanOrEqual(-99); expect(c[4]).toBeLessThanOrEqual(999); }
+      if (c[3] > 0) withPop++;
+      else zeroPop++;
+      if (c[4] !== null) {
+        trends++;
+        expect(Number.isInteger(c[4])).toBe(true);
+        expect(c[4]).toBeGreaterThanOrEqual(-99);
+        expect(c[4]).toBeLessThanOrEqual(999);
+      }
       let sum = 0;
-      for (let i = 0; i < 12; i++) { const v = c[5 + i] as number; expect(Number.isInteger(v)).toBe(true); expect(v).toBeGreaterThanOrEqual(0); sum += v; classTotals[i] += v; }
+      for (let i = 0; i < 12; i++) {
+        const v = c[5 + i] as number;
+        expect(Number.isInteger(v)).toBe(true);
+        expect(v).toBeGreaterThanOrEqual(0);
+        sum += v;
+        classTotals[i] += v;
+      }
       expect(sum).toBe(c[2]);
       expect(c[2]).toBeGreaterThanOrEqual(c[5] as number); // includes Přestupky count (index 0)
       total += c[2];

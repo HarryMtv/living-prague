@@ -17,7 +17,12 @@ function sampleHeight(x: number, z: number): number {
   const m = hg!;
   const fx = Math.min(Math.max((x - m.gx0) / m.cell, 0), m.gw - 1.001);
   const fn = Math.min(Math.max((-z - m.gn0) / m.cell, 0), m.gh - 1.001);
-  const i = fx | 0, j = fn | 0, a = fx - i, b = fn - j, H = m.data, o = j * m.gw + i;
+  const i = fx | 0,
+    j = fn | 0,
+    a = fx - i,
+    b = fn - j,
+    H = m.data,
+    o = j * m.gw + i;
   return (H[o] * (1 - a) + H[o + 1] * a) * (1 - b) + (H[o + m.gw] * (1 - a) + H[o + m.gw + 1] * a) * b;
 }
 
@@ -31,28 +36,41 @@ function groundFloatingBuildings(cx: number, cz: number, p: Int16Array, idx: Uin
   const parent = new Int32Array(nV);
   for (let i = 0; i < nV; i++) parent[i] = i;
   const find = (x: number) => {
-    while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+    while (parent[x] !== x) {
+      parent[x] = parent[parent[x]];
+      x = parent[x];
+    }
     return x;
   };
   for (let k = 0; k < idx.length; k += 3) {
-    const a = idx[k], b = idx[k + 1], c = idx[k + 2];
+    const a = idx[k],
+      b = idx[k + 1],
+      c = idx[k + 2];
     if (a === b && b === c) continue;
-    const ra = find(a), rb = find(b), rc = find(c);
+    const ra = find(a),
+      rb = find(b),
+      rc = find(c);
     if (ra !== rb) parent[rb] = ra;
     if (ra !== rc) parent[rc] = ra;
   }
 
   interface Comp {
     verts: number[];
-    minX: number; maxX: number; minZ: number; maxZ: number;
-    minY: number; maxY: number;
+    minX: number;
+    maxX: number;
+    minZ: number;
+    maxZ: number;
+    minY: number;
+    maxY: number;
     sumGH: number;
   }
   const map = new Map<number, Comp>();
   for (let v = 0; v < nV; v++) {
     const r = find(v);
     const o = v * 4;
-    const x = cx + p[o] * 0.0625, y = p[o + 1] * 0.0625, z = cz + p[o + 2] * 0.0625;
+    const x = cx + p[o] * 0.0625,
+      y = p[o + 1] * 0.0625,
+      z = cz + p[o + 2] * 0.0625;
     const gh = sampleHeight(x, z);
     let c = map.get(r);
     if (!c) {
@@ -60,16 +78,22 @@ function groundFloatingBuildings(cx: number, cz: number, p: Int16Array, idx: Uin
       map.set(r, c);
     }
     c.verts.push(v);
-    if (x < c.minX) c.minX = x; if (x > c.maxX) c.maxX = x;
-    if (z < c.minZ) c.minZ = z; if (z > c.maxZ) c.maxZ = z;
-    if (y < c.minY) c.minY = y; if (y > c.maxY) c.maxY = y;
+    if (x < c.minX) c.minX = x;
+    if (x > c.maxX) c.maxX = x;
+    if (z < c.minZ) c.minZ = z;
+    if (z > c.maxZ) c.maxZ = z;
+    if (y < c.minY) c.minY = y;
+    if (y > c.maxY) c.maxY = y;
     c.sumGH += gh;
   }
 
   const comps = Array.from(map.values());
   comps.sort((a, b) => a.minY - b.minY);
 
-  const CELL = 4, G = 264, X0 = cx - 528, Z0 = cz - 528;
+  const CELL = 4,
+    G = 264,
+    X0 = cx - 528,
+    Z0 = cz - 528;
   const topY = new Float32Array(G * G).fill(-1e9);
   const dropAt = new Float32Array(G * G);
   const dropped: [number, number, number, number, number, number, number][] = [];
@@ -77,7 +101,9 @@ function groundFloatingBuildings(cx: number, cz: number, p: Int16Array, idx: Uin
   for (const c of comps) {
     if (c.verts.length < 4) continue;
     const avgGH = c.sumGH / c.verts.length;
-    let supported = 0, inhSum = 0, inhN = 0;
+    let supported = 0,
+      inhSum = 0,
+      inhN = 0;
     for (let i = 0; i < c.verts.length; i++) {
       const o = c.verts[i] * 4;
       const gx = Math.floor((cx + p[o] * 0.0625 - X0) / CELL);
@@ -86,12 +112,16 @@ function groundFloatingBuildings(cx: number, cz: number, p: Int16Array, idx: Uin
       const gi = gz * G + gx;
       if (topY[gi] >= c.minY - 3.5) {
         supported++;
-        if (dropAt[gi] > 0) { inhSum += dropAt[gi]; inhN++; }
+        if (dropAt[gi] > 0) {
+          inhSum += dropAt[gi];
+          inhN++;
+        }
       }
     }
     const supRatio = supported / c.verts.length;
     const span = Math.max(c.maxX - c.minX, c.maxZ - c.minZ);
-    const midX = (c.minX + c.maxX) * 0.5, midZ = (c.minZ + c.maxZ) * 0.5;
+    const midX = (c.minX + c.maxX) * 0.5,
+      midZ = (c.minZ + c.maxZ) * 0.5;
     let drop = 0;
     if (supRatio >= 0.2) {
       if (inhN > 0) drop = inhSum / inhN;
@@ -99,7 +129,14 @@ function groundFloatingBuildings(cx: number, cz: number, p: Int16Array, idx: Uin
       let parentDrop = 0;
       for (let d = dropped.length - 1; d >= 0; d--) {
         const b = dropped[d];
-        if (midX >= b[0] - 2 && midX <= b[1] + 2 && midZ >= b[2] - 2 && midZ <= b[3] + 2 && c.minY >= b[4] - 4 && c.minY <= b[5] + 20) {
+        if (
+          midX >= b[0] - 2 &&
+          midX <= b[1] + 2 &&
+          midZ >= b[2] - 2 &&
+          midZ <= b[3] + 2 &&
+          c.minY >= b[4] - 4 &&
+          c.minY <= b[5] + 20
+        ) {
           parentDrop = b[6];
           break;
         }
@@ -133,7 +170,17 @@ function groundFloatingBuildings(cx: number, cz: number, p: Int16Array, idx: Uin
   }
 }
 
-onmessage = async (e: MessageEvent<{ type?: string; id?: number; url?: string; kind?: string; cx?: number; cz?: number; hg?: HeightGrid }>) => {
+onmessage = async (
+  e: MessageEvent<{
+    type?: string;
+    id?: number;
+    url?: string;
+    kind?: string;
+    cx?: number;
+    cz?: number;
+    hg?: HeightGrid;
+  }>,
+) => {
   if (e.data.type === 'height' && e.data.hg) {
     hg = e.data.hg;
     return;
@@ -147,7 +194,10 @@ onmessage = async (e: MessageEvent<{ type?: string; id?: number; url?: string; k
       groundFloatingBuildings(cx, cz, s.p, s.i);
     }
     let bytes = 0;
-    const t = Object.values(s).map((a: any) => { bytes += a.byteLength; return a.buffer as ArrayBuffer; });
+    const t = Object.values(s).map((a: any) => {
+      bytes += a.byteLength;
+      return a.buffer as ArrayBuffer;
+    });
     post({ id, head, s, bytes }, t);
   } catch (err) {
     post({ id, error: String(err) });

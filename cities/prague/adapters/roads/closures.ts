@@ -5,7 +5,12 @@ const VYLUKY_RSS = 'https://pid.cz/feed/rss-vyluky';
 
 /** True when at least one affected line is a Prague city line (Metro A/B/C, trams 1–99, city buses 100–299 / 901–915, ferries P1–P7, Prague S-trains). */
 function isPragueWork(routes: string[], title: string): boolean {
-  if (/\bPraha\b|\bPrague\b|Žižkov|Vinohrad|Smíchov|Karlín|Holešovic|Dejvic|Vršovic|Nusl|Vysočan|Libeň|Břevnov|Modřan|Barrandov|Anděl|Florenc|Muzeum|Hradčan|Malostran/i.test(title)) return true;
+  if (
+    /\bPraha\b|\bPrague\b|Žižkov|Vinohrad|Smíchov|Karlín|Holešovic|Dejvic|Vršovic|Nusl|Vysočan|Libeň|Břevnov|Modřan|Barrandov|Anděl|Florenc|Muzeum|Hradčan|Malostran/i.test(
+      title,
+    )
+  )
+    return true;
   return routes.some((r) => /^[ABC]$|^P[1-7]$|^LD$|^[1-9]\d?$|^1\d\d$|^2\d\d$|^90\d$|^91[0-5]$|^S[1-9]\d?$/.test(r));
 }
 
@@ -18,16 +23,24 @@ export default defineAdapter({
   staleAfterMs: 2 * 3600e3,
   async poll(ctx) {
     const xml = await ctx.text(VYLUKY_RSS, { timeoutMs: 20e3 });
-    const now = Date.now(), out: CityEvent[] = [];
+    const now = Date.now(),
+      out: CityEvent[] = [];
     for (const item of xmlAll(xml, 'item')) {
       const title = plain(xmlText(item.inner, 'title'), 160);
       if (!title) continue;
-      const from = xmlText(item.inner, 'dateFrom'), to = xmlText(item.inner, 'dateTo');
+      const from = xmlText(item.inner, 'dateFrom'),
+        to = xmlText(item.inner, 'dateTo');
       const start = from ? ts(/^\d+$/.test(from) ? +from : from) : undefined;
       const end = to ? ts(/^\d+$/.test(to) ? +to : to) : undefined;
       if (end && end < now) continue;
       if (start && start > now + 14 * 86400e3) continue;
-      const routes = [...new Set(xmlAll(item.inner, 'line').map((l) => plain(l.inner, 20)).filter(Boolean))];
+      const routes = [
+        ...new Set(
+          xmlAll(item.inner, 'line')
+            .map((l) => plain(l.inner, 20))
+            .filter(Boolean),
+        ),
+      ];
       if (!isPragueWork(routes, title)) continue;
       const guid = xmlText(item.inner, 'guid') || xmlText(item.inner, 'link') || title;
       const link = xmlText(item.inner, 'link') || undefined;
@@ -39,7 +52,9 @@ export default defineAdapter({
         kind: 'construction',
         source: 'pid-works',
         title,
-        detail: [dateStr, routes.length ? `Lines: ${routes.slice(0, 10).join(', ')}` : ''].filter(Boolean).join(' · ') || undefined,
+        detail:
+          [dateStr, routes.length ? `Lines: ${routes.slice(0, 10).join(', ')}` : ''].filter(Boolean).join(' · ') ||
+          undefined,
         t: start ?? now,
         start,
         end,

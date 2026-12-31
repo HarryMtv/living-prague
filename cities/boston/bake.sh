@@ -1,9 +1,9 @@
 #!/bin/sh
 # Boston's own recipe: the City's official 3D model and USGS LiDAR, with OpenStreetMap and Overture around them.
-# Run through `npm run bake` (tools/bake.sh), which sets ROOT, G (downloads) and OUT (tiles) and puts tools/bake on PYTHONPATH.
+# Run through `pnpm run bake` (tools/bake.sh), which sets ROOT, G (downloads) and OUT (tiles) and puts tools/bake on PYTHONPATH.
 # Needs: uv (or python3.12 + pip), curl, ~3 GB disk, ~10 GB RAM, ~15 min.
 set -e
-: "${ROOT:?run this with: npm run bake}"; cd "$ROOT"; B=cities/boston/bake
+: "${ROOT:?run this with: pnpm run bake}"; cd "$ROOT"; B=cities/boston/bake
 mkdir -p "$G/osm" "$G/overture" "$G/i3s" "$G/hag" "$G/ras" "$G/misc" "$OUT" "$ROOT/data"
 [ -x "$G/venv/bin/python" ] || { uv venv -q --python 3.12 "$G/venv"; uv pip install -q --python "$G/venv/bin/python" -r $B/requirements.txt; }
 PY=$G/venv/bin/python

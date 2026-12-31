@@ -44,23 +44,24 @@ export async function syncLandmarks(
 
   const manifestPath = join(outDir, 'manifest.json');
   const writeManifest = () => {
-    const publicManifest = JSON.stringify(
-      {
-        landmarks: entries.map(({ sourceUrl: _omitUrl, local: _omitLocal, ...rest }) => {
-          if (!rest.file || basename(rest.file) !== rest.file) return rest;
-          const p = join(outDir, rest.file);
-          if (!existsSync(p)) return rest;
-          try {
-            const v = createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 8);
-            return { ...rest, v };
-          } catch {
-            return rest;
-          }
-        }),
-      },
-      null,
-      2,
-    ) + '\n';
+    const publicManifest =
+      JSON.stringify(
+        {
+          landmarks: entries.map(({ sourceUrl: _omitUrl, local: _omitLocal, ...rest }) => {
+            if (!rest.file || basename(rest.file) !== rest.file) return rest;
+            const p = join(outDir, rest.file);
+            if (!existsSync(p)) return rest;
+            try {
+              const v = createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 8);
+              return { ...rest, v };
+            } catch {
+              return rest;
+            }
+          }),
+        },
+        null,
+        2,
+      ) + '\n';
     const prev = existsSync(manifestPath) ? readFileSync(manifestPath, 'utf8') : '';
     if (prev !== publicManifest) {
       writeFileSync(manifestPath, publicManifest, 'utf8');
@@ -101,7 +102,9 @@ export async function syncLandmarks(
     const dst = join(outDir, item.file);
     try {
       if (existsSync(dst) && statSync(dst).size > 12) continue;
-    } catch { /* fall through and download */ }
+    } catch {
+      /* fall through and download */
+    }
 
     try {
       const res = await fetch(item.sourceUrl, { signal: AbortSignal.timeout(30_000) });

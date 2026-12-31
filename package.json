@@ -1,20 +1,22 @@
 {
   "name": "living-boston",
-  "private": true,
   "version": "0.1.0",
-  "type": "module",
+  "private": true,
   "description": "A miniature Prague that runs on the real city's data.",
-  "engines": {
-    "node": "^20.19.0 || >=22.12.0"
-  },
+  "type": "module",
   "scripts": {
-    "dev": "concurrently -k -n server,web \"tsx watch --clear-screen=false server/src/main.ts\" \"vite --config web/vite.config.ts\"",
+    "dev": "concurrently -k -n server,web \"tsx watch --clear-screen=false server/src/main.ts\" \"vp dev\"",
     "dev:server": "tsx watch --clear-screen=false server/src/main.ts",
-    "dev:web": "vite --config web/vite.config.ts",
-    "build": "tsc --noEmit -p tsconfig.json && vite build --config web/vite.config.ts",
+    "dev:web": "vp dev",
+    "build": "pnpm run typecheck && vp build",
     "start": "NODE_ENV=production tsx server/src/main.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run",
+    "test": "vp test run",
+    "lint": "vp lint",
+    "fmt": "vp fmt",
+    "fmt:check": "vp fmt --check",
+    "check": "vp check",
+    "prepare": "vp config --no-agent",
     "verify:scene": "node tools/dev/verify-scene.mjs",
     "fetch:landmarks": "tsx tools/fetch-landmarks.ts",
     "probe": "tsx server/src/probe.ts",
@@ -38,7 +40,10 @@
     "concurrently": "^9.2.5",
     "playwright": "^1.65.1",
     "typescript": "^7.0.2",
-    "vite": "^8.4.0",
-    "vitest": "^4.1.12"
-  }
+    "vite-plus": "^1.12.0"
+  },
+  "engines": {
+    "node": "^22.22.1 || ^24.11.0 || >=26.0.0"
+  },
+  "packageManager": "pnpm@11.29.1"
 }

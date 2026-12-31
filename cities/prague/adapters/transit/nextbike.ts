@@ -3,7 +3,8 @@ import { inBounds, type Entity } from '../../../../shared/model.ts';
 
 const BASE = 'https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_tg/cs';
 type Info = [id: string, name: string, lat: number, lon: number, capacity: number];
-let info: Info[] | undefined, infoAt = 0;
+let info: Info[] | undefined,
+  infoAt = 0;
 
 /** nextbike Praha stations (GBFS v2). Regenerates roughly once a minute; no key needed. */
 export default defineAdapter({
@@ -12,7 +13,13 @@ export default defineAdapter({
   async poll(ctx) {
     if (!info || Date.now() - infoAt > 6 * 3600e3) {
       const d = await ctx.json<any>(`${BASE}/station_information.json`);
-      info = (d?.data?.stations ?? []).map((s: any): Info => [String(s.station_id), String(s.name ?? ''), +s.lat, +s.lon, Number(s.capacity) || 0]);
+      info = (d?.data?.stations ?? []).map((s: any): Info => [
+        String(s.station_id),
+        String(s.name ?? ''),
+        +s.lat,
+        +s.lon,
+        Number(s.capacity) || 0,
+      ]);
       infoAt = Date.now();
     }
     const s = await ctx.json<any>(`${BASE}/station_status.json`);
@@ -41,7 +48,13 @@ export default defineAdapter({
           ebikes: 0,
           docks,
           capacity: capacity || bikes + docks,
-          status: out0 ? 'Out of service' : !x.is_renting ? 'Returns only' : !x.is_returning ? 'Rentals only' : undefined,
+          status: out0
+            ? 'Out of service'
+            : !x.is_renting
+              ? 'Returns only'
+              : !x.is_returning
+                ? 'Rentals only'
+                : undefined,
           url: 'https://www.nextbikeczech.com/en/praha/',
         },
       });

@@ -7,8 +7,8 @@ goes in the engine and reaches every city.
 2. Add `cities/<id>/adapters/<domain>/<name>.ts` (or `server/src/adapters/...`) that default-exports
    `defineAdapter({ id, intervalMs, poll })` or an array of them. It is discovered automatically; no core changes. Files starting
    with `_` are helpers. A city's feed replaces an engine feed of the same name.
-3. `npm run probe -- '^your-id$'` runs it once against the real endpoint and prints what it produced.
-   Add `--full` for more samples. `npm run typecheck` must stay clean.
+3. `pnpm run probe '^your-id$'` runs it once against the real endpoint and prints what it produced.
+   Add `--full` for more samples. `pnpm run typecheck` must stay clean.
 
 See `cities/boston/adapters/transit/mbta-vehicles.ts` for a complete example, `cities/seattle/adapters/water/tide.ts` for the smallest
 one, and `server/src/core/adapter.ts` for the contract and shared helpers (`csv`, `ical`, `xmlAll`, `plain`, `redact`, `ts`, `localTime`,

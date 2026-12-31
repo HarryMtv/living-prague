@@ -4,13 +4,56 @@ import * as THREE from 'three';
 const v3 = (x = 0, y = 0, z = 0) => ({ value: new THREE.Vector3(x, y, z) });
 const f = (v = 0) => ({ value: v });
 export const U = {
-  uSunDir: v3(0.4, 0.7, 0.3), uSunCol: v3(2.6, 2.4, 2.1), uSkyCol: v3(0.5, 0.6, 0.75), uGndCol: v3(0.3, 0.28, 0.25),
-  uHorizon: v3(0.8, 0.85, 0.9), uZenith: v3(0.3, 0.5, 0.8), uFogCol: v3(0.8, 0.85, 0.9), uFogDen: f(0.00002), uHaze: f(0), uFocusDist: f(5000),
-  uYear: f(9999), uNight: f(0), uLamps: f(0), uTime: f(0), uHour: f(12), uWet: f(0), uSnow: f(0), uLeaf: f(1), uAutumn: f(0), uSpring: f(0), uGrass: f(1),
-  uShadowMap: { value: null as THREE.Texture | null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: f(1), uShadowFast: f(0), uShadowTexel: f(1 / 4096), uShadowWorld: f(1), uFarSimple: f(0),
-  uNoise: { value: null as THREE.Texture | null }, uHeight: { value: null as THREE.Texture | null }, uHeightBox: { value: new THREE.Vector4(0, 0, 1, 1) },
-  uCloudOff: { value: new THREE.Vector2() }, uCloud: f(0.2), uWind: { value: new THREE.Vector2(1, 0) }, uTide: f(0), uWave: f(0.4),
-  uRefl: f(0), uReflOn: f(0), uReflTex: { value: null as THREE.Texture | null }, uRes: { value: new THREE.Vector2(1, 1) }, uTraffic: f(0.5), uTrafficOn: f(1), uCar3d: f(0), uCar3dBox: { value: new THREE.Vector4(0, 0, 320, 420) }, uXray: f(0), uPx: f(0.001), uMoonDir: v3(-0.4, 0.5, 0.2), uMoon: f(0), uFlash: f(0), uPlain: f(0),
+  uSunDir: v3(0.4, 0.7, 0.3),
+  uSunCol: v3(2.6, 2.4, 2.1),
+  uSkyCol: v3(0.5, 0.6, 0.75),
+  uGndCol: v3(0.3, 0.28, 0.25),
+  uHorizon: v3(0.8, 0.85, 0.9),
+  uZenith: v3(0.3, 0.5, 0.8),
+  uFogCol: v3(0.8, 0.85, 0.9),
+  uFogDen: f(0.00002),
+  uHaze: f(0),
+  uFocusDist: f(5000),
+  uYear: f(9999),
+  uNight: f(0),
+  uLamps: f(0),
+  uTime: f(0),
+  uHour: f(12),
+  uWet: f(0),
+  uSnow: f(0),
+  uLeaf: f(1),
+  uAutumn: f(0),
+  uSpring: f(0),
+  uGrass: f(1),
+  uShadowMap: { value: null as THREE.Texture | null },
+  uShadowMat: { value: new THREE.Matrix4() },
+  uShadowOn: f(1),
+  uShadowFast: f(0),
+  uShadowTexel: f(1 / 4096),
+  uShadowWorld: f(1),
+  uFarSimple: f(0),
+  uNoise: { value: null as THREE.Texture | null },
+  uHeight: { value: null as THREE.Texture | null },
+  uHeightBox: { value: new THREE.Vector4(0, 0, 1, 1) },
+  uCloudOff: { value: new THREE.Vector2() },
+  uCloud: f(0.2),
+  uWind: { value: new THREE.Vector2(1, 0) },
+  uTide: f(0),
+  uWave: f(0.4),
+  uRefl: f(0),
+  uReflOn: f(0),
+  uReflTex: { value: null as THREE.Texture | null },
+  uRes: { value: new THREE.Vector2(1, 1) },
+  uTraffic: f(0.5),
+  uTrafficOn: f(1),
+  uCar3d: f(0),
+  uCar3dBox: { value: new THREE.Vector4(0, 0, 320, 420) },
+  uXray: f(0),
+  uPx: f(0.001),
+  uMoonDir: v3(-0.4, 0.5, 0.2),
+  uMoon: f(0),
+  uFlash: f(0),
+  uPlain: f(0),
 };
 
 export const COMMON_FRAG = /* glsl */ `
@@ -68,20 +111,43 @@ export const COMMON_VERT = /* glsl */ `precision highp float; uniform float uTim
 
 /** Tileable value-noise texture: cheap clouds, water and surface variation. */
 export function makeNoise(n = 256): THREE.DataTexture {
-  const d = new Uint8Array(n * n), oct = [8, 16, 32, 64], acc = new Float32Array(n * n);
-  let seed = 1337; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const d = new Uint8Array(n * n),
+    oct = [8, 16, 32, 64],
+    acc = new Float32Array(n * n);
+  let seed = 1337;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   oct.forEach((k, o) => {
-    const g = Float32Array.from({ length: k * k }, rnd), amp = 0.5 ** o;
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      const fx = (x / n) * k, fy = (y / n) * k, ix = Math.floor(fx), iy = Math.floor(fy);
-      let u = fx - ix, v = fy - iy; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
-      const G = (a: number, b: number) => g[((b % k) * k) + (a % k)];
-      acc[y * n + x] += amp * ((G(ix, iy) * (1 - u) + G(ix + 1, iy) * u) * (1 - v) + (G(ix, iy + 1) * (1 - u) + G(ix + 1, iy + 1) * u) * v);
-    }
+    const g = Float32Array.from({ length: k * k }, rnd),
+      amp = 0.5 ** o;
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        const fx = (x / n) * k,
+          fy = (y / n) * k,
+          ix = Math.floor(fx),
+          iy = Math.floor(fy);
+        let u = fx - ix,
+          v = fy - iy;
+        u = u * u * (3 - 2 * u);
+        v = v * v * (3 - 2 * v);
+        const G = (a: number, b: number) => g[(b % k) * k + (a % k)];
+        acc[y * n + x] +=
+          amp *
+          ((G(ix, iy) * (1 - u) + G(ix + 1, iy) * u) * (1 - v) + (G(ix, iy + 1) * (1 - u) + G(ix + 1, iy + 1) * u) * v);
+      }
   });
-  let lo = Infinity, hi = -Infinity; for (const a of acc) { lo = Math.min(lo, a); hi = Math.max(hi, a); }
+  let lo = Infinity,
+    hi = -Infinity;
+  for (const a of acc) {
+    lo = Math.min(lo, a);
+    hi = Math.max(hi, a);
+  }
   for (let i = 0; i < acc.length; i++) d[i] = ((acc[i] - lo) / (hi - lo)) * 255;
-  const t = new THREE.DataTexture(d, n, n, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  const t = new THREE.DataTexture(d, n, n, THREE.RedFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 8;
+  t.needsUpdate = true;
   return t;
 }

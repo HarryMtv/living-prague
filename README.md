@@ -19,13 +19,13 @@ Full feature catalog and data source registry: [docs/PRAGUE.md](docs/PRAGUE.md) 
 
 ## Run it
 
-Needs Node 20.19+ (22 recommended).
+Needs Node 22.22.1+ and pnpm.
 
 ```sh
 git clone https://github.com/HarryMtv/living-prague && cd living-prague
-npm install
+pnpm install
 cp .env.example .env          # optionally add a free GOLEMIO_API_KEY
-npm run dev                   # http://localhost:5173
+pnpm run dev                  # http://localhost:5173
 ```
 
 `CITY` defaults to `prague`. Without `GOLEMIO_API_KEY`, all keyless feeds (3D city, aircraft, weather, radar, ČHMÚ alerts & Vltava gauges, nextbike, PID stations & alerts, sky, earthquakes, wildlife) still run; add a free token from [api.golemio.cz](https://api.golemio.cz/api-keys) for live PID vehicle positions, departure boards, P+R parking, bike counters, and air quality stations.
@@ -33,14 +33,15 @@ npm run dev                   # http://localhost:5173
 **Build for production:**
 
 ```sh
-npm run build && npm start    # http://localhost:8787
+pnpm run build && pnpm start  # http://localhost:8787
 ```
 
 **Verify:**
 
 ```sh
-npm run typecheck
-npm test
+pnpm run check
+pnpm run typecheck
+pnpm test
 ```
 
 ## Architecture & Docs

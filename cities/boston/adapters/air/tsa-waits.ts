@@ -5,9 +5,15 @@ export default defineAdapter({
   id: 'tsa-waits',
   intervalMs: 12 * 3600e3,
   async poll(ctx) {
-    const d = await ctx.json<any>('https://www.tsa.gov/api/checkpoint_waittime/v1/BOS'), days: Record<string, number[]> = {};
+    const d = await ctx.json<any>('https://www.tsa.gov/api/checkpoint_waittime/v1/BOS'),
+      days: Record<string, number[]> = {};
     for (const r of d.data ?? []) (days[r.day] ??= Array(24).fill(0))[+r.hour] = +r.max_standard_wait;
     if (Object.keys(days).length !== 7) throw new Error('unexpected TSA wait data');
-    ctx.env('tsaWaits', { airport: 'BOS', unit: 'minutes', note: 'Typical longest standard-lane wait', days }, ts(+d.data[0].updated), 'historical');
+    ctx.env(
+      'tsaWaits',
+      { airport: 'BOS', unit: 'minutes', note: 'Typical longest standard-lane wait', days },
+      ts(+d.data[0].updated),
+      'historical',
+    );
   },
 });

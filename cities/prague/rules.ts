@@ -1,11 +1,17 @@
-import type { CityEvent, Entity } from '../../shared/model.ts';
 import { distM } from '../../server/src/core/adapter.ts';
-import type { Ctx, Rule } from '../../server/src/intel/engine.ts';
+import type { Rule } from '../../server/src/intel/engine.ts';
 
-const MIN = 60e3, H = 3600e3;
+const MIN = 60e3,
+  H = 3600e3;
 const PRG = { lat: 50.0755, lon: 14.4378 };
 const LKPR = { lat: 50.1009, lon: 14.2599 };
-const T = (t: number) => new Date(t).toLocaleTimeString('en-GB', { timeZone: 'Europe/Prague', hour: '2-digit', minute: '2-digit', hour12: false });
+const T = (t: number) =>
+  new Date(t).toLocaleTimeString('en-GB', {
+    timeZone: 'Europe/Prague',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
 const plural = (n: number, s: string, p = s + 's') => `${n} ${n === 1 ? s : p}`;
 const mid = (l: { lat?: number; lon?: number }[]) => ({
   lat: l.reduce((s, e) => s + e.lat!, 0) / l.length,
@@ -23,7 +29,8 @@ function knot<T extends { lat?: number; lon?: number }>(list: T[], r = 700): T[]
 }
 
 const METRO: Record<string, string> = { L991: 'A', L992: 'B', L993: 'C' };
-const ORDINARY = /^(A31|A32|A20N|A21N|A19N|B73|B38|B39|B3[79]M|E17|E19|E75|E90|E29|CRJ|BCS|DH8|AT[47]|B75|B76|A33|B77|B78|A35|C17|C20|PC12|SR2|P28|BE|C5|C6|C7|GL|CL|E5|E55|LJ|F2T|F9|FA|H25|G[1-9]|GA|EC|A109|A139|B06|B407|B429|S76|R44|PC24|HDJT|SF50|C25|C68|PA|DA|M20|TBM|C82|BD|E3|L410|Z42|Z43|EV97|TL20|WT9)/;
+const ORDINARY =
+  /^(A31|A32|A20N|A21N|A19N|B73|B38|B39|B3[79]M|E17|E19|E75|E90|E29|CRJ|BCS|DH8|AT[47]|B75|B76|A33|B77|B78|A35|C17|C20|PC12|SR2|P28|BE|C5|C6|C7|GL|CL|E5|E55|LJ|F2T|F9|FA|H25|G[1-9]|GA|EC|A109|A139|B06|B407|B429|S76|R44|PC24|HDJT|SF50|C25|C68|PA|DA|M20|TBM|C82|BD|E3|L410|Z42|Z43|EV97|TL20|WT9)/;
 
 export const RULES: Rule[] = [
   {
@@ -33,7 +40,9 @@ export const RULES: Rule[] = [
       if (!w) return;
       const alerts = c.events('weather-alert').filter((e) => e.source === 'chmi-alerts' && (!e.end || e.end > c.now));
       const rough = (w.gustMps ?? 0) > 16 || (w.precipMmH ?? 0) > 4 || (w.snowMmH ?? 0) > 4 || w.wx === 'thunder';
-      const pid = c.events('transit-alert').filter((e) => e.source === 'pid-alerts' && e.severity >= 1 && c.now - e.t < 8 * H);
+      const pid = c
+        .events('transit-alert')
+        .filter((e) => e.source === 'pid-alerts' && e.severity >= 1 && c.now - e.t < 8 * H);
       const floods = c.events('flood').filter((e) => !e.end || e.end > c.now);
       const bits = [
         pid.length && plural(pid.length, 'PID service disruption'),
@@ -43,7 +52,7 @@ export const RULES: Rule[] = [
         c.emit({
           id: 'storm',
           kind: 'weather',
-          text: `${alerts[0] ? alerts[0].title.replace(/\.$/, '') : w.text ?? 'Rough weather'} coincides with ${bits.join(' and ')}.`,
+          text: `${alerts[0] ? alerts[0].title.replace(/\.$/, '') : (w.text ?? 'Rough weather')} coincides with ${bits.join(' and ')}.`,
           certainty: 'correlation',
           ...PRG,
           weight: 0.92,
@@ -53,8 +62,13 @@ export const RULES: Rule[] = [
       }
       if ((w.gustMps ?? 0) > 13.5) {
         const kmh = Math.round(w.gustMps * 3.6);
-        const near = c.entities('aircraft').filter((a) => Number(a.alt) < 1200 && a.props.onGround !== true && distM(a.lat, a.lon, LKPR.lat, LKPR.lon) < 20000);
-        const rw = c.env('runways'), rws = rw ? [...new Set([...(rw.arrivals ?? []), ...(rw.departures ?? [])])] : [];
+        const near = c
+          .entities('aircraft')
+          .filter(
+            (a) => Number(a.alt) < 1200 && a.props.onGround !== true && distM(a.lat, a.lon, LKPR.lat, LKPR.lon) < 20000,
+          );
+        const rw = c.env('runways'),
+          rws = rw ? [...new Set([...(rw.arrivals ?? []), ...(rw.departures ?? [])])] : [];
         c.emit({
           id: 'wind-lkpr',
           kind: 'weather',
@@ -74,7 +88,9 @@ export const RULES: Rule[] = [
       const rv = c.env('river');
       const gauges = c.entities('gauge').filter((g) => g.source === 'chmi-vltava');
       const high = gauges.filter((g) => Number(g.props.floodStage ?? 0) >= 1);
-      const ferryAlert = c.events('transit-alert').filter((e) => /\bP[1-7]\b|přívoz|ferry/i.test(e.title + ' ' + (e.detail ?? '')) && c.now - e.t < 24 * H);
+      const ferryAlert = c
+        .events('transit-alert')
+        .filter((e) => /\bP[1-7]\b|přívoz|ferry/i.test(e.title + ' ' + (e.detail ?? '')) && c.now - e.t < 24 * H);
       if (high.length) {
         const top = high.sort((a, b) => Number(b.props.floodStage) - Number(a.props.floodStage))[0];
         const stage = Number(top.props.floodStage);
@@ -107,9 +123,12 @@ export const RULES: Rule[] = [
   {
     id: 'air-quality',
     run(c) {
-      const air = c.env('air'), w = c.env('weather');
+      const air = c.env('air'),
+        w = c.env('weather');
       if (!air) return;
-      const pm10 = Number(air.pm10 ?? 0), pm25 = Number(air.pm25 ?? 0), aqi = Number(air.aqi ?? 0);
+      const pm10 = Number(air.pm10 ?? 0),
+        pm25 = Number(air.pm25 ?? 0),
+        aqi = Number(air.aqi ?? 0);
       if (pm10 < 50 && pm25 < 25 && aqi < 65) return;
       const calm = w?.windMps != null && w.windMps < 2.2;
       const stations = c.entities('sensor').filter((s) => s.source === 'air-quality');
@@ -128,11 +147,17 @@ export const RULES: Rule[] = [
   {
     id: 'metro-disruption',
     run(c) {
-      const alerts = c.events('transit-alert').filter((e) => e.source === 'pid-alerts' && e.severity >= 2 && c.now - e.t < 6 * H);
+      const alerts = c
+        .events('transit-alert')
+        .filter((e) => e.source === 'pid-alerts' && e.severity >= 2 && c.now - e.t < 6 * H);
       for (const [routeId, letter] of Object.entries(METRO)) {
         const trains = c.entities('subway').filter((e) => e.props.route === routeId && c.now - e.t < 3 * MIN);
         const b = c.baseline('metro:' + letter, trains.length);
-        const hit = alerts.find((a) => (Array.isArray(a.props.routes) && (a.props.routes as string[]).includes(letter)) || new RegExp(`\\bmetro\\s+${letter}\\b`, 'i').test(a.title));
+        const hit = alerts.find(
+          (a) =>
+            (Array.isArray(a.props.routes) && (a.props.routes as string[]).includes(letter)) ||
+            new RegExp(`\\bmetro\\s+${letter}\\b`, 'i').test(a.title),
+        );
         if (hit && b.n > 120 && trains.length > 0 && trains.length < b.mean - 2 * b.sd) {
           c.emit({
             id: 'metro-thin:' + letter,
@@ -161,9 +186,12 @@ export const RULES: Rule[] = [
     id: 'aircraft-lkpr',
     run(c) {
       for (const a of c.entities('aircraft')) {
-        const ty = String(a.props.type ?? ''), d = distM(a.lat, a.lon, LKPR.lat, LKPR.lon), vr = Number(a.props.vr ?? 0);
+        const ty = String(a.props.type ?? ''),
+          d = distM(a.lat, a.lon, LKPR.lat, LKPR.lon),
+          vr = Number(a.props.vr ?? 0);
         if (!ty || d > 50000 || a.props.onGround === true || Number(a.alt) > 3000) continue;
-        const big = /^(A38|B74|A34|MD11|A225|A124|B77F)/.test(ty), odd = !big && !ORDINARY.test(ty);
+        const big = /^(A38|B74|A34|MD11|A225|A124|B77F)/.test(ty),
+          odd = !big && !ORDINARY.test(ty);
         if (!(big || odd) || vr > 1.5) continue;
         const label = String(a.props.typeName ?? ty);
         c.emit({
@@ -178,7 +206,8 @@ export const RULES: Rule[] = [
         });
       }
       const air = c.entities('aircraft').filter((a) => distM(a.lat, a.lon, LKPR.lat, LKPR.lon) < 55000);
-      const r = c.env('runways'), w = c.env('weather');
+      const r = c.env('runways'),
+        w = c.env('weather');
       if (r?.arrivals?.length) {
         const lowVis = w?.visibilityM != null && w.visibilityM < 1500;
         c.emit({
@@ -198,8 +227,15 @@ export const RULES: Rule[] = [
     id: 'sky-earth',
     run(c) {
       for (const e of c.events('satellite-pass')) {
-        if (e.start && e.start - c.now < 25 * MIN && (e.end ?? e.start) > c.now && /ISS|space station/i.test(e.title) && !/unseen|not visible|daylight/i.test(e.title)) {
-          const w = c.env('weather'), clear = (w?.cloud ?? 1) < 0.5;
+        if (
+          e.start &&
+          e.start - c.now < 25 * MIN &&
+          (e.end ?? e.start) > c.now &&
+          /ISS|space station/i.test(e.title) &&
+          !/unseen|not visible|daylight/i.test(e.title)
+        ) {
+          const w = c.env('weather'),
+            clear = (w?.cloud ?? 1) < 0.5;
           c.emit({
             id: 'iss:' + e.id,
             kind: 'sky',
@@ -212,9 +248,21 @@ export const RULES: Rule[] = [
           });
         }
       }
-      const q = c.events('earthquake').find((e) => c.now - e.t < 24 * H && e.lat != null && distM(e.lat, e.lon!, PRG.lat, PRG.lon) < 400000);
+      const q = c
+        .events('earthquake')
+        .find((e) => c.now - e.t < 24 * H && e.lat != null && distM(e.lat, e.lon!, PRG.lat, PRG.lon) < 400000);
       if (q) {
-        c.emit({ id: 'quake:' + q.id, kind: 'earth', text: q.title, certainty: 'observed', lat: q.lat, lon: q.lon, t: q.t, weight: 0.7, evidence: [q] });
+        c.emit({
+          id: 'quake:' + q.id,
+          kind: 'earth',
+          text: q.title,
+          certainty: 'observed',
+          lat: q.lat,
+          lon: q.lon,
+          t: q.t,
+          weight: 0.7,
+          evidence: [q],
+        });
       }
     },
   },

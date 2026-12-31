@@ -9,7 +9,7 @@
 
 ## Checked
 
-- [ ] `npm test`, `npm run typecheck` and `npm run build`
+- [ ] `pnpm test`, `pnpm run typecheck` and `pnpm run build`
 - [ ] The same with `CITY=seattle`
 - [ ] No place is named in the engine (`server/src`, `shared`, `web/src`)
 - [ ] A picture, if it changes what is drawn

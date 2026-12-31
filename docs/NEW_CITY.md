@@ -10,15 +10,15 @@ JSON files and one 25-line feed. It is an example to read, not a finished city.
 
 ## 1. Make the folder
 
-You need Node 22.12 or newer, git, and [uv](https://docs.astral.sh/uv/) for the bake. Everything runs on Linux and macOS. On
+You need Node 22.22.1 or newer, pnpm, git, and [uv](https://docs.astral.sh/uv/) for the bake. Everything runs on Linux and macOS. On
 Windows, work inside [WSL](https://learn.microsoft.com/windows/wsl/install): the bake and the start script are shell scripts.
 
 [Fork the repository](https://github.com/RealMithrandir/living-boston/fork) on GitHub, so your city has a home of its own, then:
 
 ```sh
 git clone https://github.com/YOUR-NAME/living-boston && cd living-boston
-npm install
-npm run new-city -- lisbon "Lisbon" 38.72 -9.14 17
+pnpm install
+pnpm run new-city lisbon "Lisbon" 38.72 -9.14 17
 ```
 
 The arguments are a folder name, the city's name, the latitude and longitude of its centre, and half the width of the area
@@ -26,6 +26,8 @@ in kilometres (14 if left out; up to 60). It writes two files:
 
 - **`city.json`**: the place. Centre, bounds, time zone, the nearest airport with its runway ends, an opening view, and words.
 - **`bake.json`**: what to build the map from, with the OpenStreetMap extract for your region already looked up.
+
+Run `pnpm run fmt` after `new-city` or after editing `city.json`: it generates JSON in a layout Oxfmt does not accept.
 
 You can rename your fork (to `living-lisbon`, say) in its settings. GitHub switches Actions off in a new fork: open its Actions
 tab and enable them, and every push is checked the way this repository's are, your city included.
@@ -50,7 +52,7 @@ Every field is described in [`shared/city.ts`](../shared/city.ts), and the serve
 
 ```sh
 echo "CITY=lisbon" >> .env      # or put CITY=lisbon in front of each command
-npm run bake
+pnpm run bake
 ```
 
 This needs [uv](https://docs.astral.sh/uv/), 1 to 2 GB of disk and about 4 GB of memory, and takes 5 to 15 minutes. It builds
@@ -75,7 +77,7 @@ A place with an official 3D model or LiDAR can have its own recipe instead, as `
 ## 3. Run it
 
 ```sh
-npm run dev          # http://localhost:5173
+pnpm run dev         # http://localhost:5173
 ```
 
 With nothing but `city.json`, these feeds are already running, because they work anywhere:
@@ -110,7 +112,7 @@ bake again, and trains run on their own lines. [The Mobility Database](https://m
 Check it against the real service before you start the server:
 
 ```sh
-npm run probe -- '^transit-' 10
+pnpm run probe '^transit-' 10
 ```
 
 ## 5. Add local feeds
@@ -122,7 +124,7 @@ it reads the tide gauge on the waterfront, and the harbor in the scene rises and
 [ADAPTERS.md](ADAPTERS.md) has the contract and the rules. Three of them matter from the first day:
 
 - **Every feed has a source record** in `cities/<id>/registry/*.json`: who publishes it, under what terms, how often, and what
-  you saw when you tested it. `npm test` fails without one, and `npm run registry` writes your `DATA_SOURCES.md` from them.
+  you saw when you tested it. `pnpm test` fails without one, and `pnpm run registry` writes your `DATA_SOURCES.md` from them.
 - **Read the terms.** Record a source you may not use as `restricted` and move on. The default aircraft feed is for personal,
   non-commercial use, and the OpenStreetMap attribution has to stay visible.
 - **Privacy is part of the design.** Nothing about a named person. No medical calls. Crime and fire only delayed and
@@ -144,7 +146,7 @@ warning that coincides with fallen-tree reports. A city without the file runs fi
 - **`static/media/`**: `poster.jpg`, `social.jpg` (1200×630, the link preview) and `preview.mp4`, shown where the 3D scene cannot run.
   `node tools/dev/social.mjs <still.png>` makes `social.jpg` from a screenshot, with your title and description on it.
 - **Your own words.** `title` and `description` in `city.json` fill the page title, the search and link preview tags and the top of
-  About, so write them for your place. `npm test` fails if two cities here share a description or one names another.
+  About, so write them for your place. `pnpm test` fails if two cities here share a description or one names another.
 - **Your name and a signup**, both optional, in `city.json`:
 
   ```json
@@ -159,7 +161,7 @@ warning that coincides with fallen-tree reports. A city without the file runs fi
 - **The credit.** Every city says "Part of Living World" under its title, linked to the globe at https://world.pja.fyi, and
   About adds "Built on Living Boston". Please keep it: it is how people find the other places. `"credit": false` in `city.json`
   takes it away.
-- **`tests/`**: what must stay true of your city. `npm test` runs the engine's tests and yours.
+- **`tests/`**: what must stay true of your city. `pnpm test` runs the engine's tests and yours.
 
 ## 8. Put it online
 
@@ -220,7 +222,7 @@ Until then Boston was written into the engine, and a fork changed those files in
 git remote add upstream https://github.com/RealMithrandir/living-boston
 git fetch upstream
 git checkout -b city upstream/main            # your old work stays on main
-npm run new-city -- lisbon "Lisbon" 38.72 -9.14
+pnpm run new-city lisbon "Lisbon" 38.72 -9.14
 ```
 
 Then bring over what is yours. `git show main:<path>` prints a file as your fork had it.
@@ -257,7 +259,7 @@ git diff $(git merge-base main upstream/main) main -- web/src server/src/core sh
 
 Apply the ones you still want, and send the ones every city could use as pull requests.
 
-Check it with `CITY=<id> npm test` and `CITY=<id> npm run dev`, then make this branch your main.
+Check it with `CITY=<id> pnpm test` and `CITY=<id> pnpm run dev`, then make this branch your main.
 
 **A server you already run** keeps its folder and its history if you deploy as before with two additions: `CITY=<id>` in `.env`,
 and `DIR=/opt/living-boston deploy/push.sh …` (or wherever it is; the script now defaults to `/opt/living-<id>`). Leave

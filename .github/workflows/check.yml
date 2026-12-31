@@ -12,55 +12,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # every folder under cities/ with a city.json is checked, so a fork's own city is covered without editing this file
-  cities:
+  check:
+    name: check (node 22.22.1)
     runs-on: ubuntu-latest
-    outputs:
-      list: ${{ steps.find.outputs.list }}
-    steps:
-      - uses: actions/checkout@v7
-      - id: find
-        run: echo "list=$(ls cities/*/city.json | sed 's#cities/\(.*\)/city.json#\1#' | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
-
-  city:
-    name: ${{ matrix.city }} (node ${{ matrix.node }})
-    needs: cities
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        city: ${{ fromJSON(needs.cities.outputs.list) }}
-        node: [22]
-        include:
-          # the oldest Node the build tools accept (Vite needs 20.19)
-          - city: prague
-            node: '20.19'
+    timeout-minutes: 10
     env:
-      CITY: ${{ matrix.city }}
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node }}
-          cache: npm
-      - run: npm ci
+          # the oldest Node the build tools accept (vite-plus 1.x needs ^22.18, vp staged needs 22.22.1)
+          node-version: '22.22.1'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check (format, lint, types)
+        run: pnpm run check
       - name: Types
-        run: npm run typecheck
-      - name: Tests (the engine's, and this city's)
-        run: npm test
-      - name: Build the page
-        run: npm run build
-      - name: The page carries this city's name
+        run: pnpm run typecheck
+      - name: Test and build every city
         run: |
-          title=$(node -p "require('./cities/$CITY/city.json').title")
-          grep -q "<title>$title</title>" dist/index.html
-          ! grep -q '%CITY_' dist/index.html
-
-  scripts:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
+          # every folder under cities/ with a city.json is checked, so a fork's own city is covered without editing this file
+          for cfg in cities/*/city.json; do
+            city=$(basename "$(dirname "$cfg")")
+            echo "::group::$city"
+            CITY="$city" pnpm test
+            CITY="$city" pnpm exec vp build
+            title=$(node -p "require('./cities/$city/city.json').title")
+            grep -q "<title>$title</title>" dist/index.html
+            ! grep -q '%CITY_' dist/index.html
+            echo "::endgroup::"
+          done
       - name: Shell scripts parse
         run: for f in tools/*.sh tools/bake/*.sh deploy/*.sh cities/*/bake.sh; do [ -f "$f" ] || continue; sh -n "$f" || { echo "::error file=$f::does not parse"; exit 1; }; done
       - name: Bake scripts compile
@@ -72,14 +55,22 @@ jobs:
 
   image:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v3
       - name: Build the image
-        run: docker build -t living-city-ci .
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: living-city-ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
       - name: It starts and serves the page, with every feed switched off
         run: |
           docker run -d --name app --read-only --tmpfs /tmp:size=32m --tmpfs /app/data:uid=1000,gid=1000 -e DISABLE_ADAPTERS=. -p 127.0.0.1:8787:8787 living-city-ci
-          for i in $(seq 1 30); do curl -fsS localhost:8787/api/health >/dev/null 2>&1 && break; sleep 2; done
+          for i in $(seq 1 60); do curl -fsS localhost:8787/api/health >/dev/null 2>&1 && break; sleep 1; done
           curl -fsS localhost:8787/api/health | tee health.json; echo
           node -e "const h=require('./health.json'); if (h.sources.total !== 0) { console.error('feeds were not switched off'); process.exit(1); }"
           curl -fsS localhost:8787/ | grep -q '<title>Living Prague</title>'

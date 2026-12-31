@@ -5,7 +5,7 @@
 - **Files:**
   - `cities/prague/bake/` (`pastmaps.py`, `fetch_wiki.py`, `records.py`, `overlays.py`, `years.ts`)
   - `server/src/main.ts`
-  - `web/vite.config.ts`
+  - `vite.config.ts`
   - `web/src/live/pastmaps.ts`
   - `web/src/ui/app.ts`, `web/src/ui/clock.ts`
 
@@ -17,7 +17,7 @@ Prague uses 223,730 official 3D building meshes from IPR Praha (`budovy_ipr_4326
 ### 2. Historical Maps & Aerial Orthophotos (`past/maps.json`)
 26 layers (9 historic plans 1791–1944 as PNG32 + 17 aerial orthophotos 1938–2025 as JPEG) are relayed from IPR Praha ImageServers via `/city/past/<id>/<z>/<x>/<y>` with 30-day HTTP caching.
 - **Server relay (`server/src/main.ts`):** Supports Web Mercator `{bbox}` substitution (in addition to `{z}/{x}/{y}`) and uses `relay = new Gate(6, 64)` so parallel map tiles don't drop with 503.
-- **Vite dev proxy (`web/vite.config.ts`):** Must proxy `/city/past`, `/city/tours`, and `/city/wiki` to `http://localhost:8787` (and NOT return a local static 404 for them), and serve `.json.gz` with `application/json` content-type.
+- **Vite dev proxy (`vite.config.ts`):** Must proxy `/city/past`, `/city/tours`, and `/city/wiki` to `http://localhost:8787` (and NOT return a local static 404 for them), and serve `.json.gz` with `application/json` content-type.
 - **Lit/fogged shader (`web/src/live/pastmaps.ts`):** Uses `ShaderMaterial` with `lit()` + `fog()` + night dimming (NOT unlit `MeshBasicMaterial`, which glowed neon white at night), `SEG = 10`, `+0.2 m` height lift, `polygonOffsetFactor: -0.5, polygonOffsetUnits: -2`, `renderOrder = 2` to prevent z-fighting and building clipping. Note: import `U as ENV_U` to avoid shadowing the local UV array `const U: number[] = []`.
 
 ### 3. Building Cards & Wikipedia (`r/*.json.gz`)

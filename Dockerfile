@@ -3,19 +3,19 @@
 FROM node:22-slim AS build
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY package.json package-lock.json ./
-RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN corepack enable && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 pnpm install --frozen-lockfile
 # the place to build for: a folder under cities/
 ARG CITY=prague
 ENV CITY=$CITY
-COPY tsconfig.json ./
+COPY tsconfig.json vite.config.ts ./
 COPY shared shared
 COPY registry registry
 COPY cities cities
 COPY server server
 COPY tests tests
 COPY web web
-RUN npm run build && npm prune --omit=dev
+RUN pnpm run build && pnpm prune --prod
 
 FROM node:22-slim
 WORKDIR /app

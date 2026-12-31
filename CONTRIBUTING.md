@@ -25,8 +25,10 @@ the person who runs it.
 - **No place named in the engine.** `server/src`, `shared` and `web/src` read the city from `city.json`. A new setting is optional,
   is checked in `shared/city.ts`, is described in `docs/NEW_CITY.md`, and leaves a city that does not set it as it was.
 - **Say what it does to Boston.** Nothing, ideally. If something changes there, say what.
-- **Checks pass.** `npm test`, `npm run typecheck` and `npm run build`, once as they are and once with `CITY=seattle`. The same
-  checks run on the pull request. On your first one they wait for a maintainer to start them.
+- **Checks pass.** With Node 22.22.1+ and pnpm: `pnpm run check` (format, lint and types), `pnpm run lint`, `pnpm run fmt`,
+  `pnpm test`, `pnpm run typecheck` and `pnpm run build`, once as they are and once with `CITY=seattle`. `pnpm install` installs
+  the pre-commit hook (`.vite-hooks/pre-commit`, `vp staged`) that formats and checks staged files. The same checks run on the
+  pull request. On your first one they wait for a maintainer to start them.
 - **A picture** if it changes what is drawn. `tools/dev/shot.mjs` takes one.
 - **Feeds follow the rules** in [docs/ADAPTERS.md](docs/ADAPTERS.md): nothing invented, the terms read and recorded, nothing about
   a named person, no keys or contact details in the code.

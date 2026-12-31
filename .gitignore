@@ -1,6 +1,7 @@
 # dependencies and builds
 node_modules/
 dist/
+.vitest/
 # geographic sources and the baked city (see README: get or rebuild)
 .geo/
 web/public/
