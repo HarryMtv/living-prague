@@ -14,7 +14,7 @@ describe('rendering & engine invariants', () => {
     const src = fs.readFileSync(path.join(ROOT, 'server/src/main.ts'), 'utf8');
     expect(src).toMatch(/['"]\.glb['"]\s*:\s*['"]model\/gltf-binary['"]/);
     expect(src).toMatch(/connect-src[^;]*blob:/);
-    expect(src).toMatch(/const revalidate = .*city\/landmarks\/manifest\.json/);
+    expect(src).toMatch(/const revalidate =[^;]*city\/landmarks\/manifest\.json/);
     expect(src).toMatch(/const versioned = !revalidate &&/);
   });
 
