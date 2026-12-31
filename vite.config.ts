@@ -25,8 +25,9 @@ const MIME: Record<string, string> = {
   '.txt': 'text/plain',
 };
 
-/** The city in use (CITY, prague when unset): its facts inlined for the browser, its words in the page, its own static files served and shipped. */
+// closeBundle also fires when a dev or test server closes; only a real build may write to dist/
 let isBuild = false;
+/** The city in use (CITY, prague when unset): its facts inlined for the browser, its words in the page, its own static files served and shipped. */
 const city: Plugin = {
   name: 'city',
   config: (_, { command, mode }) => {

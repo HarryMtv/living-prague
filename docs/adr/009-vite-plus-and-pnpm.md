@@ -36,8 +36,8 @@ consistent locally, in CI and in Docker.
 - **Bake folders are outside lint, format and typecheck.** `cities/*/bake/**` contains the Python bake pipeline and four
   hand-written TypeScript bake helpers (`cities/boston/bake/years.ts`, `cities/prague/bake/years.ts`,
   `cities/prague/bake/build_sample_landmark.ts`, `cities/prague/bake/build_vila_okamury.ts`). They were already outside
-  `tsconfig.json` before the migration and are run as one-off scripts, so this migration excludes them from Oxfmt/Oxlint and
-  leaves them untouched; code added there gets no `pnpm run check` coverage. Revisit that separately if bake scripts should
+  `tsconfig.json` before the migration (both `years.ts` files run as steps of `pnpm run bake`, the two `build_*.ts` by hand),
+  so this migration excludes them from Oxfmt/Oxlint and leaves them untouched; code added there gets no `pnpm run check` coverage. Revisit that separately if bake scripts should
   share the app's toolchain.
 - **Linting.** Oxlint's default correctness set runs with the `vite-plus/oxlint-plugin` rule
   `vite-plus/prefer-vite-plus-imports: error`; `tools/dev/**` turns off `no-eval` and `unicorn/no-thenable`. Five rules are
@@ -69,5 +69,7 @@ consistent locally, in CI and in Docker.
 - **No `--` before script arguments under pnpm.** pnpm passes `--` literally to the script, unlike npm, so use
   `pnpm run probe '^pid-stations$' 25` and `pnpm run new-city lisbon ...`.
 - **`new-city` output is not Oxfmt-formatted.** Run `pnpm run fmt` after generating or editing `city.json`.
+- **Tests load the `city` plugin too, and `closeBundle` fires when a dev or test server closes.** Keep the `isBuild` check in
+  `vite.config.ts`; without it `pnpm test` copies the current city's static files into `dist/`.
 - **`vitest.config.ts` must not return.** While it exists, the `test` section in `vite.config.ts` is ignored.
 - **Windows is untested for the hook.** Run `pnpm install`, `pnpm run check` and a test commit first; CI remains authoritative.
