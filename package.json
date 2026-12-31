@@ -16,6 +16,7 @@
     "fmt": "vp fmt",
     "fmt:check": "vp fmt --check",
     "check": "vp check",
+    "prepare": "vp config --no-agent",
     "verify:scene": "node tools/dev/verify-scene.mjs",
     "fetch:landmarks": "tsx tools/fetch-landmarks.ts",
     "probe": "tsx server/src/probe.ts",
