@@ -32,9 +32,16 @@ export default defineAdapter({
       const d = await ctx.json<any>(LOCS_URL, { headers, timeoutMs: 15e3 });
       locs = [];
       for (const f of d?.features ?? []) {
-        const p = f.properties, [lon, lat] = f.geometry?.coordinates ?? [];
+        const p = f.properties,
+          [lon, lat] = f.geometry?.coordinates ?? [];
         if (!p?.id || lat == null || lon == null || !inBounds(lat, lon)) continue;
-        locs.push({ id: String(p.id), name: String(p.name ?? p.id), lat, lon, route: p.route ? String(p.route) : undefined });
+        locs.push({
+          id: String(p.id),
+          name: String(p.name ?? p.id),
+          lat,
+          lon,
+          route: p.route ? String(p.route) : undefined,
+        });
       }
       if (!locs.length) throw new Error('no Prague bicycle counters');
       ctx.cacheSet('locs', locs, 6 * 3600e3);
@@ -43,15 +50,27 @@ export default defineAdapter({
     const now = Date.now();
     const iso = (t: number) => new Date(t).toISOString();
     const [d1h, d24h, dTmp] = await Promise.all([
-      ctx.json<any[]>(`${DET_URL}?from=${iso(now - 3600e3)}&to=${iso(now)}&aggregate=true&limit=500`, { headers, timeoutMs: 15e3 }),
-      ctx.json<any[]>(`${DET_URL}?from=${iso(now - 24 * 3600e3)}&to=${iso(now)}&aggregate=true&limit=500`, { headers, timeoutMs: 15e3 }),
-      ctx.json<any[]>(`${TMP_URL}?from=${iso(now - 2 * 3600e3)}&to=${iso(now)}&aggregate=true&limit=200`, { headers, timeoutMs: 15e3 }).catch(() => []),
+      ctx.json<any[]>(`${DET_URL}?from=${iso(now - 3600e3)}&to=${iso(now)}&aggregate=true&limit=500`, {
+        headers,
+        timeoutMs: 15e3,
+      }),
+      ctx.json<any[]>(`${DET_URL}?from=${iso(now - 24 * 3600e3)}&to=${iso(now)}&aggregate=true&limit=500`, {
+        headers,
+        timeoutMs: 15e3,
+      }),
+      ctx
+        .json<any[]>(`${TMP_URL}?from=${iso(now - 2 * 3600e3)}&to=${iso(now)}&aggregate=true&limit=200`, {
+          headers,
+          timeoutMs: 15e3,
+        })
+        .catch(() => []),
     ]);
 
     const sumBy = (rows: any[]) => {
       const m = new Map<string, { v: number; t: number }>();
       for (const r of rows ?? []) {
-        const lid = String(r.locations_id ?? ''), v = Number(r.value);
+        const lid = String(r.locations_id ?? ''),
+          v = Number(r.value);
         if (!lid || !Number.isFinite(v)) continue;
         const cur = m.get(lid) ?? { v: 0, t: 0 };
         cur.v += v;
@@ -61,15 +80,19 @@ export default defineAdapter({
       return m;
     };
 
-    const h1 = sumBy(d1h), h24 = sumBy(d24h);
+    const h1 = sumBy(d1h),
+      h24 = sumBy(d24h);
     const temps = new Map<string, number>();
     for (const r of dTmp ?? []) {
-      if (r.id && typeof r.value === 'number' && Number.isFinite(r.value)) temps.set(String(r.id), Math.round(r.value * 10) / 10);
+      if (r.id && typeof r.value === 'number' && Number.isFinite(r.value))
+        temps.set(String(r.id), Math.round(r.value * 10) / 10);
     }
 
     const out: Entity[] = [];
     for (const c of locs) {
-      const a = h1.get(c.id), b = h24.get(c.id), temp = temps.get(c.id);
+      const a = h1.get(c.id),
+        b = h24.get(c.id),
+        temp = temps.get(c.id);
       if (!a && !b && temp === undefined) continue;
       const t = Math.max(a?.t ?? 0, b?.t ?? 0) || now;
       out.push({

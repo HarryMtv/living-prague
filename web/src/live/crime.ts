@@ -2,8 +2,18 @@ import * as THREE from 'three';
 import { COMMON_FRAG, U as ENV_U } from '../engine/env.ts';
 import { layer, saveLayers } from './layers.ts';
 import {
-  HEATMAP_SIZE, detectPreset, pickNearestCell, presetMask, rasterizeHeatmap, validCrimeData, worldToUv,
-  type CrimeData, type CrimeMetric, type CrimePick, type CrimePresetId, type CrimePresetName,
+  HEATMAP_SIZE,
+  detectPreset,
+  pickNearestCell,
+  presetMask,
+  rasterizeHeatmap,
+  validCrimeData,
+  worldToUv,
+  type CrimeData,
+  type CrimeMetric,
+  type CrimePick,
+  type CrimePresetId,
+  type CrimePresetName,
 } from './crime-math.ts';
 
 const VERT = /* glsl */ `
@@ -16,7 +26,9 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
-const FRAG = COMMON_FRAG + /* glsl */ `
+const FRAG =
+  COMMON_FRAG +
+  /* glsl */ `
 uniform sampler2D uMap;
 uniform float uAlpha;
 varying vec2 vUv; varying vec3 vW;
@@ -39,10 +51,18 @@ const LIFT = 1.0;
 const RING_SEG = 48;
 
 function read<T>(key: string, fallback: T): T {
-  try { return (JSON.parse(localStorage.getItem('lb.crime.' + key) ?? 'null') as T | null) ?? fallback; } catch { return fallback; }
+  try {
+    return (JSON.parse(localStorage.getItem('lb.crime.' + key) ?? 'null') as T | null) ?? fallback;
+  } catch {
+    return fallback;
+  }
 }
 function write(key: string, value: unknown) {
-  try { localStorage.setItem('lb.crime.' + key, JSON.stringify(value)); } catch { /* private mode */ }
+  try {
+    localStorage.setItem('lb.crime.' + key, JSON.stringify(value));
+  } catch {
+    /* private mode */
+  }
 }
 /**
  * Safety Heatmap: a lazily loaded, terrain-draped 3D layer.
@@ -67,7 +87,10 @@ export class CrimeHeatmap {
   private disposed = false;
   private abort: AbortController | null = null;
 
-  constructor(private scene: THREE.Scene, private height: (x: number, z: number) => number) {
+  constructor(
+    private scene: THREE.Scene,
+    private height: (x: number, z: number) => number,
+  ) {
     const m = read<CrimeMetric>('metric', 'harm');
     this.metric = m === 'perCapita' || m === 'raw' ? m : 'harm';
     const saved = read<boolean[] | null>('mask', null);
@@ -77,9 +100,15 @@ export class CrimeHeatmap {
   }
 
   /** Active and loaded (HUD + picking only then). */
-  get shown() { return layer('crime-heatmap').on && !this.unavailable && !!this.data; }
-  get preset(): CrimePresetId { return detectPreset(this.mask); }
-  get highlighted(): number | null { return this.highlightIdx; }
+  get shown() {
+    return layer('crime-heatmap').on && !this.unavailable && !!this.data;
+  }
+  get preset(): CrimePresetId {
+    return detectPreset(this.mask);
+  }
+  get highlighted(): number | null {
+    return this.highlightIdx;
+  }
 
   /** Reconcile with the layer switch: lazy-load on enable, hide everything on disable. */
   async sync(): Promise<void> {
@@ -161,17 +190,25 @@ export class CrimeHeatmap {
   private ensureMesh() {
     if (this.mesh || !this.data) return;
     const [minX, minZ, maxX, maxZ] = this.data.bounds;
-    const P: number[] = [], UV: number[] = [], I: number[] = [];
-    for (let j = 0; j <= GRID; j++) for (let i = 0; i <= GRID; i++) {
-      const x = minX + ((maxX - minX) * i) / GRID, z = minZ + ((maxZ - minZ) * j) / GRID;
-      P.push(x, this.height(x, z) + LIFT, z);
-      const [u, v] = worldToUv(this.data.bounds, x, z);
-      UV.push(u, v);
-    }
-    for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
-      const a = j * (GRID + 1) + i, b = a + 1, c = a + GRID + 1, d = c + 1;
-      I.push(a, c, b, b, c, d);
-    }
+    const P: number[] = [],
+      UV: number[] = [],
+      I: number[] = [];
+    for (let j = 0; j <= GRID; j++)
+      for (let i = 0; i <= GRID; i++) {
+        const x = minX + ((maxX - minX) * i) / GRID,
+          z = minZ + ((maxZ - minZ) * j) / GRID;
+        P.push(x, this.height(x, z) + LIFT, z);
+        const [u, v] = worldToUv(this.data.bounds, x, z);
+        UV.push(u, v);
+      }
+    for (let j = 0; j < GRID; j++)
+      for (let i = 0; i < GRID; i++) {
+        const a = j * (GRID + 1) + i,
+          b = a + 1,
+          c = a + GRID + 1,
+          d = c + 1;
+        I.push(a, c, b, b, c, d);
+      }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
@@ -188,8 +225,13 @@ export class CrimeHeatmap {
 
     const mat = new THREE.ShaderMaterial({
       uniforms: { ...ENV_U, uMap: { value: this.tex }, uAlpha: { value: 1 } },
-      vertexShader: VERT, fragmentShader: FRAG,
-      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -2,
+      vertexShader: VERT,
+      fragmentShader: FRAG,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -0.5,
+      polygonOffsetUnits: -2,
     });
     this.mesh = new THREE.Mesh(g, mat);
     this.mesh.renderOrder = 3;
@@ -213,7 +255,9 @@ export class CrimeHeatmap {
       try {
         if (this.mesh && this.tex) this.updateTexture();
         if (this.highlightIdx != null) this.buildRing(this.highlightIdx);
-      } catch { this.failSilently(); }
+      } catch {
+        this.failSilently();
+      }
     }
     this.onChange();
   }
@@ -232,9 +276,15 @@ export class CrimeHeatmap {
     this.refresh();
   }
 
-  setPreset(id: CrimePresetName) { this.setMask(presetMask(id)); }
+  setPreset(id: CrimePresetName) {
+    this.setMask(presetMask(id));
+  }
 
-  toggleClass(i: number) { const m = this.mask.slice(); m[i] = !m[i]; this.setMask(m); }
+  toggleClass(i: number) {
+    const m = this.mask.slice();
+    m[i] = !m[i];
+    this.setMask(m);
+  }
 
   /** Nearest cell to a terrain point (world metres), or null when beyond 1.5 × cellRadiusM. */
   pick(x: number, z: number): CrimePick | null {
@@ -244,21 +294,31 @@ export class CrimeHeatmap {
 
   highlight(idx: number | null) {
     this.highlightIdx = idx;
-    if (idx == null || !this.shown || !this.data || !this.data.cells[idx]) { this.hideRing(); return; }
+    if (idx == null || !this.shown || !this.data || !this.data.cells[idx]) {
+      this.hideRing();
+      return;
+    }
     this.buildRing(idx);
   }
 
-  private hideRing() { if (this.ring) this.ring.visible = false; }
+  private hideRing() {
+    if (this.ring) this.ring.visible = false;
+  }
 
   private buildRing(idx: number) {
     const d = this.data;
     if (!d) return;
     const c = d.cells[idx];
-    if (!c) { this.hideRing(); return; }
+    if (!c) {
+      this.hideRing();
+      return;
+    }
     const radius = Math.min(d.cellRadiusM * 0.75, 260);
     const P: number[] = [];
     for (let i = 0; i < RING_SEG; i++) {
-      const a = (i / RING_SEG) * Math.PI * 2, x = c[0] + Math.cos(a) * radius, z = c[1] + Math.sin(a) * radius;
+      const a = (i / RING_SEG) * Math.PI * 2,
+        x = c[0] + Math.cos(a) * radius,
+        z = c[1] + Math.sin(a) * radius;
       P.push(x, this.height(x, z) + 1.4, z);
     }
     if (!this.ring) {
@@ -281,7 +341,11 @@ export class CrimeHeatmap {
   /** Release every GPU resource owned by the layer. */
   dispose() {
     this.disposed = true;
-    try { this.abort?.abort(); } catch { /* ignore */ }
+    try {
+      this.abort?.abort();
+    } catch {
+      /* ignore */
+    }
     this.abort = null;
     this.data = null;
     this.highlightIdx = null;
@@ -297,7 +361,10 @@ export class CrimeHeatmap {
       (this.mesh.material as THREE.Material).dispose();
       this.mesh = null;
     }
-    if (this.tex) { this.tex.dispose(); this.tex = null; }
+    if (this.tex) {
+      this.tex.dispose();
+      this.tex = null;
+    }
     this.rgba = null;
     this.group.visible = false;
     this.scene.remove(this.group);

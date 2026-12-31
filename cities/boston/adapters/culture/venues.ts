@@ -6,9 +6,18 @@ export default defineAdapter({
   id: 'venues',
   intervalMs: 24 * 3600e3,
   async poll(ctx) {
-    ctx.setEntities(VENUES.map((v) => ({
-      id: 'venues:' + v.key, kind: 'venue' as const, source: 'venues', label: v.name, lat: v.lat, lon: v.lon, t: CHECKED, basis: 'observed' as const,
-      props: { venue: v.key, kind: v.kind, capacity: v.capacity },
-    })));
+    ctx.setEntities(
+      VENUES.map((v) => ({
+        id: 'venues:' + v.key,
+        kind: 'venue' as const,
+        source: 'venues',
+        label: v.name,
+        lat: v.lat,
+        lon: v.lon,
+        t: CHECKED,
+        basis: 'observed' as const,
+        props: { venue: v.key, kind: v.kind, capacity: v.capacity },
+      })),
+    );
   },
 });

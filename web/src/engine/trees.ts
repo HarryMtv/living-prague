@@ -16,7 +16,9 @@ void main(){
   vec4 w=modelMatrix*vec4(I.xyz*.0625+q,1.); vW=w.xyz;
   vN=tr>.5?normalize(vec3(p.x,0.,p.z)):normalize(vec3(p.x/max(rad*.4,.1),(position.y-.56)*1.55,p.z/max(rad*.4,.1)));
   gl_Position=projectionMatrix*viewMatrix*w; }`;
-const FRAG = COMMON_FRAG + /* glsl */ `
+const FRAG =
+  COMMON_FRAG +
+  /* glsl */ `
 uniform float uA2C; varying vec3 vW; varying vec3 vN; varying float vR; varying float vY; varying float vTr; varying vec3 vLp;
 void main(){
   bool con=vR>.86; float r2=fract(vR*13.7), r3=fract(vR*31.3); vec3 N=normalize(vN);
@@ -57,38 +59,61 @@ void main(){
   gl_FragColor=vec4(fog(c,vW,cameraPosition),alpha);
 }`;
 export const treeUniforms = { uKeep: { value: 1 }, uA2C: { value: 1 } };
-export const treeMaterial = new THREE.ShaderMaterial({ uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_BODY, fragmentShader: FRAG, alphaToCoverage: true });
+export const treeMaterial = new THREE.ShaderMaterial({
+  uniforms: { ...U, ...treeUniforms },
+  vertexShader: COMMON_VERT + V_BODY,
+  fragmentShader: FRAG,
+  alphaToCoverage: true,
+});
 export const treeDepth = new THREE.ShaderMaterial({
-  uniforms: { ...U, ...treeUniforms }, vertexShader: COMMON_VERT + V_BODY,
-  fragmentShader: 'precision highp float; uniform float uLeaf; varying vec3 vLp; varying float vR; varying float vTr; void main(){ if(vTr<.5&&vR<=.86&&vLp.y>.2&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<(1.-uLeaf)*.72) discard; }', colorWrite: false,
+  uniforms: { ...U, ...treeUniforms },
+  vertexShader: COMMON_VERT + V_BODY,
+  fragmentShader:
+    'precision highp float; uniform float uLeaf; varying vec3 vLp; varying float vR; varying float vTr; void main(){ if(vTr<.5&&vR<=.86&&vLp.y>.2&&fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<(1.-uLeaf)*.72) discard; }',
+  colorWrite: false,
 });
 export function treeGeometry(detail: number): THREE.BufferGeometry {
   if (!detail) {
-    const g = new THREE.IcosahedronGeometry(0.68, 0), p = g.getAttribute('position') as THREE.BufferAttribute;
+    const g = new THREE.IcosahedronGeometry(0.68, 0),
+      p = g.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 1.55, 0.58 + p.getY(i) * 0.68, p.getZ(i) * 1.55);
     return new THREE.BufferGeometry().setAttribute('position', p);
   }
   // Multi-lobed 3D canopy (core + 3 organic outer clusters) + tapered bark trunk
   const parts: Float32Array[] = [];
   const lobe = (rx: number, ry: number, rz: number, ox: number, oy: number, oz: number, sub: number) => {
-    const g = new THREE.IcosahedronGeometry(1, sub), p = g.getAttribute('position') as THREE.BufferAttribute;
+    const g = new THREE.IcosahedronGeometry(1, sub),
+      p = g.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) p.setXYZ(i, ox + p.getX(i) * rx, oy + p.getY(i) * ry, oz + p.getZ(i) * rz);
     parts.push((p.array as Float32Array).slice());
   };
   lobe(0.76, 0.34, 0.76, 0, 0.64, 0, 1);
   lobe(0.56, 0.25, 0.56, 0.38, 0.54, 0.22, 0);
   lobe(0.54, 0.24, 0.54, -0.36, 0.56, 0.24, 0);
-  lobe(0.55, 0.25, 0.55, -0.04, 0.53, -0.40, 0);
+  lobe(0.55, 0.25, 0.55, -0.04, 0.53, -0.4, 0);
   lobe(0.46, 0.22, 0.46, 0.06, 0.84, 0.04, 0);
-  const t = new THREE.CylinderGeometry(0.065, 0.125, 0.36, 6, 1, true).toNonIndexed(); t.translate(0, 0.18, 0);
+  const t = new THREE.CylinderGeometry(0.065, 0.125, 0.36, 6, 1, true).toNonIndexed();
+  t.translate(0, 0.18, 0);
   parts.push((t.getAttribute('position').array as Float32Array).slice());
-  const total = parts.reduce((s, a) => s + a.length, 0), out = new Float32Array(total);
-  let off = 0; for (const a of parts) { out.set(a, off); off += a.length; }
-  const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.BufferAttribute(out, 3)); return r;
+  const total = parts.reduce((s, a) => s + a.length, 0),
+    out = new Float32Array(total);
+  let off = 0;
+  for (const a of parts) {
+    out.set(a, off);
+    off += a.length;
+  }
+  const r = new THREE.BufferGeometry();
+  r.setAttribute('position', new THREE.BufferAttribute(out, 3));
+  return r;
 }
 
 export const lampMaterial = new THREE.ShaderMaterial({
-  uniforms: { ...U }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  vertexShader: COMMON_VERT + `uniform float uPx; varying float vA; void main(){ vec4 w=modelMatrix*vec4(position.xyz,1.); w.y+=7.5; vec4 mv=viewMatrix*w; gl_Position=projectionMatrix*mv; float s=2.4/(uPx*-mv.z); gl_PointSize=clamp(s,1.6,22.); vA=min(1.,s/1.6); }`,
+  uniforms: { ...U },
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  vertexShader:
+    COMMON_VERT +
+    `uniform float uPx; varying float vA; void main(){ vec4 w=modelMatrix*vec4(position.xyz,1.); w.y+=7.5; vec4 mv=viewMatrix*w; gl_Position=projectionMatrix*mv; float s=2.4/(uPx*-mv.z); gl_PointSize=clamp(s,1.6,22.); vA=min(1.,s/1.6); }`,
   fragmentShader: `precision highp float; uniform float uLamps; varying float vA; void main(){ vec2 p=gl_PointCoord*2.-1.; float d=dot(p,p); if(d>1.) discard; gl_FragColor=vec4(vec3(1.,.70,.40)*(exp(-d*5.)*1.2+exp(-d*28.)*3.2)*uLamps*vA,1.); }`,
 });

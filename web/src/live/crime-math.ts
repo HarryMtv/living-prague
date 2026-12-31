@@ -38,10 +38,20 @@ export function validCrimeData(d: unknown): d is CrimeData {
   if (!d || typeof d !== 'object') return false;
   const x = d as any;
   if (x.v !== 1) return false;
-  if (!Array.isArray(x.period) || x.period.length !== 2 || !x.period.every((s: unknown) => typeof s === 'string' && s.length > 0)) return false;
+  if (
+    !Array.isArray(x.period) ||
+    x.period.length !== 2 ||
+    !x.period.every((s: unknown) => typeof s === 'string' && s.length > 0)
+  )
+    return false;
   if (x.source !== undefined && (typeof x.source !== 'string' || !x.source)) return false;
   if (typeof x.popSource !== 'string') return false;
-  if (!Array.isArray(x.classes) || x.classes.length === 0 || !x.classes.every((s: unknown) => typeof s === 'string' && s.length > 0)) return false;
+  if (
+    !Array.isArray(x.classes) ||
+    x.classes.length === 0 ||
+    !x.classes.every((s: unknown) => typeof s === 'string' && s.length > 0)
+  )
+    return false;
   const n = x.classes.length;
   if (!Array.isArray(x.weights) || x.weights.length < n || !x.weights.every(isFiniteNum)) return false;
   if (!Array.isArray(x.bounds) || x.bounds.length !== 4 || !x.bounds.every(isFiniteNum)) return false;
@@ -74,7 +84,12 @@ export type CrimeMetric = 'harm' | 'perCapita' | 'raw';
 export const CRIME_PRESETS = ['serious', 'all', 'property', 'violent', 'minor'] as const;
 export type CrimePresetName = (typeof CRIME_PRESETS)[number];
 export type CrimePresetId = CrimePresetName | 'custom';
-export interface CrimePick { cellIdx: number; x: number; z: number; dist: number }
+export interface CrimePick {
+  cellIdx: number;
+  x: number;
+  z: number;
+  dist: number;
+}
 
 export const HEATMAP_SIZE = 512;
 /** 4-stop palette: teal → muted yellow → warm amber/orange → coral-red (sRGB). */
@@ -116,17 +131,24 @@ export function detectPreset(mask: boolean[]): CrimePresetId {
     const m = presetMask(id, Math.max(12, mask.length));
     if (mask.length === m.length && mask.every((v, i) => !!v === m[i])) return id;
   }
-  if (mask.length === 12) for (const id of CRIME_PRESETS) {
-    const m = presetMask(id);
-    if (mask.every((v, i) => !!v === m[i])) return id;
-  }
+  if (mask.length === 12)
+    for (const id of CRIME_PRESETS) {
+      const m = presetMask(id);
+      if (mask.every((v, i) => !!v === m[i])) return id;
+    }
   return 'custom';
 }
 
-export interface CellMetricValues { raw: number; harm: number; perCapita: number; score: number }
+export interface CellMetricValues {
+  raw: number;
+  harm: number;
+  perCapita: number;
+  score: number;
+}
 
 export function cellMetrics(data: CrimeData, cell: CrimeCell, mask: boolean[], metric: CrimeMetric): CellMetricValues {
-  let raw = 0, harm = 0;
+  let raw = 0,
+    harm = 0;
   const n = data.classes.length;
   for (let i = 0; i < n; i++) {
     if (!mask[i]) continue;
@@ -135,7 +157,8 @@ export function cellMetrics(data: CrimeData, cell: CrimeCell, mask: boolean[], m
     raw += c;
     harm += c * (data.weights[i] ?? 0);
   }
-  const pop = Math.max(0, cell[3] ?? 0), k = data.bayesK > 0 ? data.bayesK : 500;
+  const pop = Math.max(0, cell[3] ?? 0),
+    k = data.bayesK > 0 ? data.bayesK : 500;
   const perCapita = (1000 * harm) / (pop + k);
   const score = metric === 'raw' ? raw : metric === 'harm' ? harm : perCapita;
   return { raw, harm, perCapita, score };
@@ -165,9 +188,15 @@ export function worldToUv(bounds: [number, number, number, number], x: number, z
   return [(x - minX) / (maxX - minX), (z - minZ) / (maxZ - minZ)];
 }
 
-export function worldToPixel(bounds: [number, number, number, number], x: number, z: number, size = HEATMAP_SIZE): [number, number] {
+export function worldToPixel(
+  bounds: [number, number, number, number],
+  x: number,
+  z: number,
+  size = HEATMAP_SIZE,
+): [number, number] {
   const [minX, minZ, maxX, maxZ] = bounds;
-  const u = (x - minX) / (maxX - minX), v = (z - minZ) / (maxZ - minZ);
+  const u = (x - minX) / (maxX - minX),
+    v = (z - minZ) / (maxZ - minZ);
   const px = Math.min(size - 1, Math.max(0, Math.floor(u * size)));
   const py = Math.min(size - 1, Math.max(0, Math.floor(v * size)));
   return [px, py];
@@ -178,10 +207,21 @@ export function heatmapColor(t: number): [number, number, number] {
   if (!Number.isFinite(t) || t <= CRIME_ALPHA_FLOOR) return [0, 0, 0];
   const u = Math.min(1, Math.max(CRIME_ALPHA_FLOOR, t));
   let a: number, b: number, f: number;
-  if (u <= 0.35) { a = 0; b = 1; f = (u - 0.05) / 0.30; }
-  else if (u <= 0.70) { a = 1; b = 2; f = (u - 0.35) / 0.35; }
-  else { a = 2; b = 3; f = (u - 0.70) / 0.30; }
-  const c0 = RAMP_RGB[a], c1 = RAMP_RGB[b];
+  if (u <= 0.35) {
+    a = 0;
+    b = 1;
+    f = (u - 0.05) / 0.3;
+  } else if (u <= 0.7) {
+    a = 1;
+    b = 2;
+    f = (u - 0.35) / 0.35;
+  } else {
+    a = 2;
+    b = 3;
+    f = (u - 0.7) / 0.3;
+  }
+  const c0 = RAMP_RGB[a],
+    c1 = RAMP_RGB[b];
   return [
     Math.round(c0[0] + (c1[0] - c0[0]) * f),
     Math.round(c0[1] + (c1[1] - c0[1]) * f),
@@ -197,17 +237,25 @@ function waterCoverageGrid(w: CrimeWater): Float32Array | null {
   let cov: Float32Array | null = null;
   try {
     const size = w.size;
-    if (!Number.isInteger(size) || size < 8 || size > 2048) { WATER_CACHE.set(w, null); return null; }
+    if (!Number.isInteger(size) || size < 8 || size > 2048) {
+      WATER_CACHE.set(w, null);
+      return null;
+    }
     const bits = new Uint8Array(size * size);
     let any = false;
     for (const r of w.runs) {
-      const y = r[0] | 0, x0 = Math.max(0, r[1] | 0), x1 = Math.min(size - 1, r[2] | 0);
+      const y = r[0] | 0,
+        x0 = Math.max(0, r[1] | 0),
+        x1 = Math.min(size - 1, r[2] | 0);
       if (y < 0 || y >= size || x1 < x0) continue;
       const row = y * size;
       for (let x = x0; x <= x1; x++) bits[row + x] = 1;
       any = true;
     }
-    if (!any) { WATER_CACHE.set(w, null); return null; }
+    if (!any) {
+      WATER_CACHE.set(w, null);
+      return null;
+    }
     cov = new Float32Array(size * size);
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
@@ -223,7 +271,9 @@ function waterCoverageGrid(w: CrimeWater): Float32Array | null {
         cov[y * size + x] = s / 9;
       }
     }
-  } catch { cov = null; }
+  } catch {
+    cov = null;
+  }
   WATER_CACHE.set(w, cov);
   return cov;
 }
@@ -237,14 +287,22 @@ function waterCoverageGrid(w: CrimeWater): Float32Array | null {
  * (floored at 1) so overlapping downtown splats keep a teal→yellow→orange→red gradient instead of
  * clipping to solid red. Water pixels from the baked mask cut a soft hole so the river stays visible.
  */
-export function rasterizeHeatmap(data: CrimeData, mask: boolean[], metric: CrimeMetric, out: Uint8Array = new Uint8Array(HEATMAP_SIZE * HEATMAP_SIZE * 4)): Uint8Array {
-  const W = HEATMAP_SIZE, H = HEATMAP_SIZE;
+export function rasterizeHeatmap(
+  data: CrimeData,
+  mask: boolean[],
+  metric: CrimeMetric,
+  out: Uint8Array = new Uint8Array(HEATMAP_SIZE * HEATMAP_SIZE * 4),
+): Uint8Array {
+  const W = HEATMAP_SIZE,
+    H = HEATMAP_SIZE;
   out.fill(0);
   const scores = computeScores(data, mask, metric);
   const ceiling = normalizationCeiling(scores);
   const [minX, minZ, maxX, maxZ] = data.bounds;
-  const spanX = maxX - minX, spanZ = maxZ - minZ;
-  const radius = data.cellRadiusM * CRIME_SPLAT_RADIUS, sigma = data.cellRadiusM * CRIME_SPLAT_SIGMA;
+  const spanX = maxX - minX,
+    spanZ = maxZ - minZ;
+  const radius = data.cellRadiusM * CRIME_SPLAT_RADIUS,
+    sigma = data.cellRadiusM * CRIME_SPLAT_SIGMA;
   if (!(spanX > 0) || !(spanZ > 0) || !(sigma > 0)) return out;
   let nPos = 0;
   for (const s of scores) if (Number.isFinite(s) && s > 0) nPos++;
@@ -252,7 +310,8 @@ export function rasterizeHeatmap(data: CrimeData, mask: boolean[], metric: Crime
   const support = Math.min(1, Math.log1p(nPos) / Math.log1p(CRIME_SPARSE_SUPPORT));
   const inv2s2 = 1 / (2 * sigma * sigma);
   const radius2 = radius * radius;
-  const rxPx = (radius / spanX) * W, ryPx = (radius / spanZ) * H;
+  const rxPx = (radius / spanX) * W,
+    ryPx = (radius / spanZ) * H;
   const acc = new Float32Array(W * H);
   let any = false;
 
@@ -265,8 +324,10 @@ export function rasterizeHeatmap(data: CrimeData, mask: boolean[], metric: Crime
     const cell = data.cells[i];
     const cx = ((cell[0] - minX) / spanX) * W - 0.5;
     const cy = ((cell[1] - minZ) / spanZ) * H - 0.5;
-    const x0 = Math.max(0, Math.floor(cx - rxPx)), x1 = Math.min(W - 1, Math.ceil(cx + rxPx));
-    const y0 = Math.max(0, Math.floor(cy - ryPx)), y1 = Math.min(H - 1, Math.ceil(cy + ryPx));
+    const x0 = Math.max(0, Math.floor(cx - rxPx)),
+      x1 = Math.min(W - 1, Math.ceil(cx + rxPx));
+    const y0 = Math.max(0, Math.floor(cy - ryPx)),
+      y1 = Math.min(H - 1, Math.ceil(cy + ryPx));
     if (x1 < x0 || y1 < y0) continue;
     any = true;
     for (let py = y0; py <= y1; py++) {
@@ -286,28 +347,44 @@ export function rasterizeHeatmap(data: CrimeData, mask: boolean[], metric: Crime
 
   // Accumulated-field ceiling: 99.5th percentile over painted pixels, floored at 1 so sparse
   // selections (max field < 1) keep their pre-normalized soft weights.
-  let painted = 0, maxAcc = 0;
+  let painted = 0,
+    maxAcc = 0;
   for (let i = 0; i < acc.length; i++) {
     const v = acc[i];
-    if (v > CRIME_ALPHA_FLOOR) { painted++; if (v > maxAcc) maxAcc = v; }
+    if (v > CRIME_ALPHA_FLOOR) {
+      painted++;
+      if (v > maxAcc) maxAcc = v;
+    }
   }
   if (!painted) return out;
   let fieldCeiling = 1;
   if (maxAcc > 1) {
-    const BINS = 4096, hist = new Uint32Array(BINS), scale = (BINS - 1) / maxAcc;
+    const BINS = 4096,
+      hist = new Uint32Array(BINS),
+      scale = (BINS - 1) / maxAcc;
     for (let i = 0; i < acc.length; i++) {
       const v = acc[i];
       if (v > CRIME_ALPHA_FLOOR) hist[Math.min(BINS - 1, Math.floor(v * scale))]++;
     }
     const target = Math.ceil(CRIME_SPATIAL_PERCENTILE * painted);
-    let cum = 0, bin = BINS - 1;
-    for (let b = 0; b < BINS; b++) { cum += hist[b]; if (cum >= target) { bin = b; break; } }
+    let cum = 0,
+      bin = BINS - 1;
+    for (let b = 0; b < BINS; b++) {
+      cum += hist[b];
+      if (cum >= target) {
+        bin = b;
+        break;
+      }
+    }
     fieldCeiling = Math.max(1, ((bin + 1) / BINS) * maxAcc);
   }
 
   const water = data.water ? { box: data.water.box, size: data.water.size, cov: waterCoverageGrid(data.water) } : null;
-  const wcov = water?.cov, wSize = water?.size ?? 0, wBox = water?.box;
-  const wSpanX = wBox ? wBox[2] - wBox[0] : 0, wSpanZ = wBox ? wBox[3] - wBox[1] : 0;
+  const wcov = water?.cov,
+    wSize = water?.size ?? 0,
+    wBox = water?.box;
+  const wSpanX = wBox ? wBox[2] - wBox[0] : 0,
+    wSpanZ = wBox ? wBox[3] - wBox[1] : 0;
   const waterOn = !!(wcov && wBox && wSize > 0 && wSpanX > 0 && wSpanZ > 0);
 
   for (let i = 0; i < acc.length; i++) {
@@ -319,13 +396,22 @@ export function rasterizeHeatmap(data: CrimeData, mask: boolean[], metric: Crime
     let alpha = Math.min(1, (u - CRIME_ALPHA_FLOOR) / 0.15) * CRIME_ALPHA_MAX;
     if (!(alpha > 0)) continue;
     if (waterOn) {
-      const px = i % W, py = (i / W) | 0;
-      const wx = minX + ((px + 0.5) / W) * spanX, wz = minZ + ((py + 0.5) / H) * spanZ;
-      const ux = ((wx - wBox![0]) / wSpanX) * wSize - 0.5, uy = ((wz - wBox![1]) / wSpanZ) * wSize - 0.5;
+      const px = i % W,
+        py = (i / W) | 0;
+      const wx = minX + ((px + 0.5) / W) * spanX,
+        wz = minZ + ((py + 0.5) / H) * spanZ;
+      const ux = ((wx - wBox![0]) / wSpanX) * wSize - 0.5,
+        uy = ((wz - wBox![1]) / wSpanZ) * wSize - 0.5;
       if (ux > -1 && uy > -1 && ux < wSize && uy < wSize) {
-        const ix = Math.floor(ux), iy = Math.floor(uy), fx = ux - ix, fy = uy - iy;
-        const at = (x: number, y: number) => (x < 0 || y < 0 || x >= wSize || y >= wSize) ? 0 : wcov![y * wSize + x];
-        const c00 = at(ix, iy), c10 = at(ix + 1, iy), c01 = at(ix, iy + 1), c11 = at(ix + 1, iy + 1);
+        const ix = Math.floor(ux),
+          iy = Math.floor(uy),
+          fx = ux - ix,
+          fy = uy - iy;
+        const at = (x: number, y: number) => (x < 0 || y < 0 || x >= wSize || y >= wSize ? 0 : wcov![y * wSize + x]);
+        const c00 = at(ix, iy),
+          c10 = at(ix + 1, iy),
+          c01 = at(ix, iy + 1),
+          c11 = at(ix + 1, iy + 1);
         const c = (c00 * (1 - fx) + c10 * fx) * (1 - fy) + (c01 * (1 - fx) + c11 * fx) * fy;
         alpha *= Math.max(0, 1 - c);
         if (!(alpha > 0.002)) continue;
@@ -333,20 +419,34 @@ export function rasterizeHeatmap(data: CrimeData, mask: boolean[], metric: Crime
     }
     const [r, g, b] = heatmapColor(u);
     const o = i * 4;
-    out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = Math.round(Math.min(1, alpha) * 255);
+    out[o] = r;
+    out[o + 1] = g;
+    out[o + 2] = b;
+    out[o + 3] = Math.round(Math.min(1, alpha) * 255);
   }
   return out;
 }
 
 export function pickNearestCell(data: CrimeData, x: number, z: number): CrimePick | null {
-  let best = -1, bd2 = Infinity, bx = 0, bz = 0;
+  let best = -1,
+    bd2 = Infinity,
+    bx = 0,
+    bz = 0;
   for (let i = 0; i < data.cells.length; i++) {
     const c = data.cells[i];
-    const dx = c[0] - x, dz = c[1] - z, d2 = dx * dx + dz * dz;
-    if (d2 < bd2) { bd2 = d2; best = i; bx = c[0]; bz = c[1]; }
+    const dx = c[0] - x,
+      dz = c[1] - z,
+      d2 = dx * dx + dz * dz;
+    if (d2 < bd2) {
+      bd2 = d2;
+      best = i;
+      bx = c[0];
+      bz = c[1];
+    }
   }
   if (best < 0) return null;
-  const dist = Math.sqrt(bd2), limit = 1.5 * data.cellRadiusM;
+  const dist = Math.sqrt(bd2),
+    limit = 1.5 * data.cellRadiusM;
   if (dist > limit) return null;
   return { cellIdx: best, x: bx, z: bz, dist };
 }
@@ -368,7 +468,8 @@ export function crimePeriod(period: [string, string] | null | undefined): string
     const parts = String(s ?? '').split('-');
     return parts.length >= 2 && parts[0] && parts[1] ? `${parts[1]}/${parts[0]}` : '';
   };
-  const a = f(period[0]), b = f(period[1]);
+  const a = f(period[0]),
+    b = f(period[1]);
   return a && b ? `${a}–${b}` : '';
 }
 

@@ -8,7 +8,8 @@ function isPragueArea(infoXml: string): boolean {
     const desc = xmlText(area.inner, 'areaDesc');
     if (/Hlavní město Praha|\bPraha\b|\bPrague\b/i.test(desc)) return true;
     for (const geo of xmlAll(area.inner, 'geocode')) {
-      const n = xmlText(geo.inner, 'valueName'), v = xmlText(geo.inner, 'value');
+      const n = xmlText(geo.inner, 'valueName'),
+        v = xmlText(geo.inner, 'value');
       if ((n === 'CISORP' && v === '1100') || (n === 'EMMA_ID' && /^CZ01/.test(v))) return true;
     }
   }
@@ -32,7 +33,11 @@ export default defineAdapter({
   staleAfterMs: 60 * 60e3,
   async poll(ctx) {
     const indexHtml = await ctx.text(CAP_INDEX, { timeoutMs: 20e3 });
-    const files = [...indexHtml.matchAll(/href="(alert_cap_50_[^"]+\.xml)"[^>]*>[^<]+<\/a>\s+(\d{2}-[A-Za-z]{3}-\d{4}\s+\d{2}:\d{2})/g)]
+    const files = [
+      ...indexHtml.matchAll(
+        /href="(alert_cap_50_[^"]+\.xml)"[^>]*>[^<]+<\/a>\s+(\d{2}-[A-Za-z]{3}-\d{4}\s+\d{2}:\d{2})/g,
+      ),
+    ]
       .map((m) => ({ file: m[1], dt: Date.parse(m[2] + ' UTC') }))
       .filter((x) => Number.isFinite(x.dt))
       .sort((a, b) => b.dt - a.dt);
@@ -63,7 +68,11 @@ export default defineAdapter({
       const desc = plain(xmlText(info.inner, 'description'), 400);
       const instr = plain(xmlText(info.inner, 'instruction'), 240);
       const web = xmlText(info.inner, 'web') || 'https://vystrahy-cr.chmi.cz/';
-      const kind: CityEvent['kind'] = /povod|flood|voda/i.test(event) ? 'flood' : /smog|ovzduš|air/i.test(event) ? 'air-quality' : 'weather-alert';
+      const kind: CityEvent['kind'] = /povod|flood|voda/i.test(event)
+        ? 'flood'
+        : /smog|ovzduš|air/i.test(event)
+          ? 'air-quality'
+          : 'weather-alert';
 
       const key = `${onset ?? 0}:${expires ?? 0}:${sev}:${kind}`;
       const existing = byKey.get(key);

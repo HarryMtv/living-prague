@@ -45,12 +45,17 @@ export default defineAdapter({
     let lots = ctx.cacheGet<Lot[]>('lots');
     if (!lots) {
       const lists = await Promise.all(
-        SOURCES.map((src) => ctx.json<any>(`${LOTS_BASE}?primarySource=${src}&limit=200`, { headers, timeoutMs: 15e3 }).catch(() => ({ features: [] })))
+        SOURCES.map((src) =>
+          ctx
+            .json<any>(`${LOTS_BASE}?primarySource=${src}&limit=200`, { headers, timeoutMs: 15e3 })
+            .catch(() => ({ features: [] })),
+        ),
       );
       lots = [];
       for (const d of lists) {
         for (const f of d?.features ?? []) {
-          const p = f.properties, c = centroid(f.geometry);
+          const p = f.properties,
+            c = centroid(f.geometry);
           if (!p?.id || !c || !inBounds(c[0], c[1])) continue;
           lots.push({
             id: String(p.id),
@@ -71,7 +76,9 @@ export default defineAdapter({
     const byId = new Map<string, any>((meas ?? []).map((m) => [String(m.parking_id), m]));
 
     const out: Entity[] = [];
-    let totalFree = 0, totalCap = 0, newest = 0;
+    let totalFree = 0,
+      totalCap = 0,
+      newest = 0;
     for (const lot of lots) {
       const m = byId.get(lot.id);
       if (!m || (m.free_spot_number == null && m.total_spot_number == null)) continue;
@@ -79,7 +86,12 @@ export default defineAdapter({
       if (Date.now() - t > 6 * 3600e3) continue;
       const free = typeof m.free_spot_number === 'number' ? m.free_spot_number : undefined;
       const total = typeof m.total_spot_number === 'number' ? m.total_spot_number : undefined;
-      const occ = typeof m.occupied_spot_number === 'number' ? m.occupied_spot_number : (free != null && total != null ? Math.max(0, total - free) : undefined);
+      const occ =
+        typeof m.occupied_spot_number === 'number'
+          ? m.occupied_spot_number
+          : free != null && total != null
+            ? Math.max(0, total - free)
+            : undefined;
       if (free != null) totalFree += free;
       if (total != null) totalCap += total;
       newest = Math.max(newest, t);

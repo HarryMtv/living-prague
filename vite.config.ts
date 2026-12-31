@@ -38,7 +38,9 @@ const city: Plugin = {
       name: CITY.title,
       description: CITY.description,
       url: '%PUBLIC_URL%/',
-      ...(CITY.by ? { author: { '@type': 'Person', name: CITY.by.name, ...(CITY.by.url ? { url: CITY.by.url } : {}) } } : {}),
+      ...(CITY.by
+        ? { author: { '@type': 'Person', name: CITY.by.name, ...(CITY.by.url ? { url: CITY.by.url } : {}) } }
+        : {}),
       ...(CITY.credit !== false
         ? { isPartOf: { '@type': 'WebSite', name: ENGINE.world[0], url: ENGINE.world[1] } }
         : {}),
@@ -66,7 +68,10 @@ const city: Plugin = {
   configureServer(s) {
     // the baked tiles, kept gzipped on disk (past/, tours/ and wiki/ are relayed by the backend server)
     s.middlewares.use('/city', (req, res, next) => {
-      if (/^\/(past|tours|wiki)\//.test(req.url ?? '') && !/^\/(past\/maps|tours\/tours)\.json(\?|$)/.test(req.url ?? ''))
+      if (
+        /^\/(past|tours|wiki)\//.test(req.url ?? '') &&
+        !/^\/(past\/maps|tours\/tours)\.json(\?|$)/.test(req.url ?? '')
+      )
         return next();
       let raw = '';
       try {
@@ -118,7 +123,8 @@ const city: Plugin = {
     s.middlewares.use((req, res, next) => {
       const rel = normalize(decodeURIComponent((req.url ?? '').split('?')[0])).replace(/^([/\\])+/, ''),
         p = join(cityStatic, rel);
-      if (!rel || rel.includes('..') || !p.startsWith(cityStatic) || !existsSync(p) || !statSync(p).isFile()) return next();
+      if (!rel || rel.includes('..') || !p.startsWith(cityStatic) || !existsSync(p) || !statSync(p).isFile())
+        return next();
       const ext = /\.[a-z0-9]+$/i.exec(p)?.[0].toLowerCase() ?? '';
       res.setHeader('content-type', MIME[ext] ?? 'application/octet-stream');
       const stream = createReadStream(p);

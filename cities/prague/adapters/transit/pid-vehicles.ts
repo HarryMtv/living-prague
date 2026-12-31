@@ -7,7 +7,15 @@ const JSON_URL = 'https://api.golemio.cz/v2/vehiclepositions?includeNotTracking=
 const GTFS_RT_URL = 'https://api.golemio.cz/v2/vehiclepositions/gtfsrt/vehicle_positions.pb';
 const GTFS_URL = 'https://data.pid.cz/PID_GTFS.zip';
 const STOPS_URL = 'https://data.pid.cz/stops/json/stops.json';
-const OCC = ['EMPTY', 'MANY_SEATS_AVAILABLE', 'FEW_SEATS_AVAILABLE', 'STANDING_ROOM_ONLY', 'CRUSHED_STANDING_ROOM_ONLY', 'FULL', 'NOT_ACCEPTING_PASSENGERS'];
+const OCC = [
+  'EMPTY',
+  'MANY_SEATS_AVAILABLE',
+  'FEW_SEATS_AVAILABLE',
+  'STANDING_ROOM_ONLY',
+  'CRUSHED_STANDING_ROOM_ONLY',
+  'FULL',
+  'NOT_ACCEPTING_PASSENGERS',
+];
 
 /** PID GTFS route_type -> renderer vehicle kind (includes funicular 7 and trolleybus 11). */
 export function pidKind(t: number | undefined): EntityKind {
@@ -47,7 +55,8 @@ async function ensureStops(ctx: AdapterContext, now: number) {
     for (const g of d?.stopGroups ?? []) {
       const name = String(g.name ?? '');
       for (const s of g.stops ?? []) {
-        const lat = Number(s.lat), lon = Number(s.lon);
+        const lat = Number(s.lat),
+          lon = Number(s.lon);
         if (!lat || !lon) continue;
         for (const id of s.gtfsIds ?? []) m.set(String(id), { name, lat, lon });
       }
@@ -61,7 +70,10 @@ async function ensureStops(ctx: AdapterContext, now: number) {
 
 async function ensureRoutes(ctx: AdapterContext, now: number) {
   if (routes && now - routes.at < 24 * 3600e3) return routes.r;
-  const r = await ctx.buffer(GTFS_URL, { timeoutMs: 60e3, maxBytes: 80e6 }).then(gtfsRoutes).catch(() => undefined);
+  const r = await ctx
+    .buffer(GTFS_URL, { timeoutMs: 60e3, maxBytes: 80e6 })
+    .then(gtfsRoutes)
+    .catch(() => undefined);
   routes = r ? { at: now, r } : { at: now - 23 * 3600e3, r: routes?.r ?? {} };
   return routes.r;
 }
@@ -100,14 +112,22 @@ export default defineAdapter({
     const [stopMap, routeMap] = await Promise.all([ensureStops(ctx, now), ensureRoutes(ctx, now)]);
 
     try {
-      const fc = await ctx.json<any>(JSON_URL, { headers: { 'X-Access-Token': token }, timeoutMs: 15e3, maxBytes: 12e6 });
+      const fc = await ctx.json<any>(JSON_URL, {
+        headers: { 'X-Access-Token': token },
+        timeoutMs: 15e3,
+        maxBytes: 12e6,
+      });
       const out: Entity[] = [];
       for (const f of fc?.features ?? []) {
         const coords = f?.geometry?.coordinates;
         if (!Array.isArray(coords) || coords.length < 2) continue;
-        const rawLon = Number(coords[0]), rawLat = Number(coords[1]);
+        const rawLon = Number(coords[0]),
+          rawLat = Number(coords[1]);
         if (!inBounds(rawLat, rawLon, 0.05)) continue;
-        const p = f.properties ?? {}, trip = p.trip ?? {}, gtfs = trip.gtfs ?? {}, lp = p.last_position ?? {};
+        const p = f.properties ?? {},
+          trip = p.trip ?? {},
+          gtfs = trip.gtfs ?? {},
+          lp = p.last_position ?? {};
         if (lp.is_canceled) continue;
         const t = lp.origin_timestamp ? Date.parse(lp.origin_timestamp) || now : now;
         if (now - t > 10 * 60e3) continue;
@@ -122,14 +142,27 @@ export default defineAdapter({
         const nextStop = lp.next_stop?.id ? stopMap.get(String(lp.next_stop.id)) : undefined;
         const pos = snapAtStop(rawLat, rawLon, state, lastStop);
         const status = state === 'at_stop' ? 'STOPPED_AT' : state === 'on_track' ? 'IN_TRANSIT_TO' : undefined;
-        const stopName = state === 'at_stop' ? lastStop?.name : nextStop?.name ?? lastStop?.name;
+        const stopName = state === 'at_stop' ? lastStop?.name : (nextStop?.name ?? lastStop?.name);
         const delayS = typeof lp.delay?.actual === 'number' ? lp.delay.actual : null;
         const delayMin = delayS != null && Math.abs(delayS) >= 60 ? Math.round(delayS / 60) : null;
-        const to = gtfs.trip_headsign ? `${gtfs.trip_headsign}${delayMin && delayMin > 0 ? ` (+${delayMin} min)` : ''}` : undefined;
+        const to = gtfs.trip_headsign
+          ? `${gtfs.trip_headsign}${delayMin && delayMin > 0 ? ` (+${delayMin} min)` : ''}`
+          : undefined;
         const vid = String(trip.vehicle_registration_number ?? trip.gtfs?.trip_id ?? '');
         if (!vid) continue;
         const id = `pid-vehicles:${routeType ?? 'x'}-${vid}`;
-        const label = kind === 'subway' ? `Metro ${short}` : kind === 'lightrail' ? `Tram ${short}` : kind === 'commuter' ? `Train ${short}` : kind === 'ferry' ? `Ferry ${short}` : short ? `Bus ${short}` : 'PID';
+        const label =
+          kind === 'subway'
+            ? `Metro ${short}`
+            : kind === 'lightrail'
+              ? `Tram ${short}`
+              : kind === 'commuter'
+                ? `Train ${short}`
+                : kind === 'ferry'
+                  ? `Ferry ${short}`
+                  : short
+                    ? `Bus ${short}`
+                    : 'PID';
         const cars = kind === 'subway' ? 5 : kind === 'lightrail' ? 2 : kind === 'commuter' ? 4 : undefined;
         const bearing = typeof lp.bearing === 'number' && Number.isFinite(lp.bearing) ? lp.bearing : undefined;
         const speedKmh = typeof lp.speed === 'number' && Number.isFinite(lp.speed) ? lp.speed : undefined;
@@ -146,7 +179,7 @@ export default defineAdapter({
           t,
           expires: now + 90e3,
           props: {
-            route: rail ? (routeId || short) : (short || routeId),
+            route: rail ? routeId || short : short || routeId,
             routeName: name || undefined,
             agency: 'PID',
             vehicle: trip.vehicle_registration_number ? String(trip.vehicle_registration_number) : undefined,
@@ -180,7 +213,18 @@ export default defineAdapter({
       const rail = kind !== 'bus' && kind !== 'ferry';
       const short = r?.short ?? v.route ?? '';
       const name = r?.name || short;
-      const label = kind === 'subway' ? `Metro ${short}` : kind === 'lightrail' ? `Tram ${short}` : kind === 'commuter' ? `Train ${short}` : kind === 'ferry' ? `Ferry ${short}` : short ? `Bus ${short}` : 'PID';
+      const label =
+        kind === 'subway'
+          ? `Metro ${short}`
+          : kind === 'lightrail'
+            ? `Tram ${short}`
+            : kind === 'commuter'
+              ? `Train ${short}`
+              : kind === 'ferry'
+                ? `Ferry ${short}`
+                : short
+                  ? `Bus ${short}`
+                  : 'PID';
       const cars = kind === 'subway' ? 5 : kind === 'lightrail' ? 2 : kind === 'commuter' ? 4 : undefined;
       out.push({
         id: `pid-vehicles:${v.id}`,
@@ -202,7 +246,7 @@ export default defineAdapter({
           color: r?.color ?? fallbackColor(kind, short, r?.type),
           cars,
           trip: v.trip,
-          stop: v.stop ? stopMap.get(v.stop)?.name ?? v.stop : undefined,
+          stop: v.stop ? (stopMap.get(v.stop)?.name ?? v.stop) : undefined,
           occupancy: v.occupancy == null ? undefined : OCC[v.occupancy]?.toLowerCase().replace(/_/g, ' '),
         },
       });

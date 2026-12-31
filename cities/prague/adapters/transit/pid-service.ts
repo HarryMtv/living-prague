@@ -30,17 +30,25 @@ export default defineAdapter([
     staleAfterMs: 20 * 60e3,
     async poll(ctx) {
       const xml = await ctx.text(ALERTS_RSS, { timeoutMs: 15e3 });
-      const now = Date.now(), out: CityEvent[] = [];
+      const now = Date.now(),
+        out: CityEvent[] = [];
       for (const item of xmlAll(xml, 'item')) {
         const title = plain(xmlText(item.inner, 'title'), 160);
         if (!title) continue;
         const guid = xmlText(item.inner, 'guid') || xmlText(item.inner, 'link') || title;
         const link = xmlText(item.inner, 'link') || undefined;
         const desc = plain(xmlText(item.inner, 'description'), 300) || undefined;
-        const from = xmlText(item.inner, 'dateFrom'), to = xmlText(item.inner, 'dateTo');
+        const from = xmlText(item.inner, 'dateFrom'),
+          to = xmlText(item.inner, 'dateTo');
         const start = from ? ts(/^\d+$/.test(from) ? +from : from) : undefined;
         const end = to ? ts(/^\d+$/.test(to) ? +to : to) : undefined;
-        const routes = [...new Set(xmlAll(item.inner, 'line').map((l) => plain(l.inner, 20)).filter(Boolean))];
+        const routes = [
+          ...new Set(
+            xmlAll(item.inner, 'line')
+              .map((l) => plain(l.inner, 20))
+              .filter(Boolean),
+          ),
+        ];
         out.push({
           id: 'pid-alerts:' + guid.replace(/[^a-zA-Z0-9_-]/g, '_'),
           kind: 'transit-alert',
@@ -72,20 +80,30 @@ export default defineAdapter([
       const at = ts(d?.generatedAt) ?? Date.now();
       const out: Entity[] = [];
       for (const g of d?.stopGroups ?? []) {
-        const avgLat = Number(g.avgLat), avgLon = Number(g.avgLon);
+        const avgLat = Number(g.avgLat),
+          avgLon = Number(g.avgLon);
         if (!avgLat || !avgLon || !inBounds(avgLat, avgLon)) continue;
         const stops: any[] = g.stops ?? [];
-        const metroLines = new Set<string>(), trainLines = new Set<string>();
-        const metroCoords: [number, number][] = [], trainCoords: [number, number][] = [];
+        const metroLines = new Set<string>(),
+          trainLines = new Set<string>();
+        const metroCoords: [number, number][] = [],
+          trainCoords: [number, number][] = [];
         let accessible = false;
         for (const s of stops) {
           if (s.wheelchairAccess === 'possible') accessible = true;
-          let hasMetro = false, hasTrain = false;
+          let hasMetro = false,
+            hasTrain = false;
           for (const l of s.lines ?? []) {
-            if (l.type === 'metro' && l.name) { metroLines.add(String(l.name)); hasMetro = true; }
-            else if (l.type === 'train' && l.name) { trainLines.add(String(l.name)); hasTrain = true; }
+            if (l.type === 'metro' && l.name) {
+              metroLines.add(String(l.name));
+              hasMetro = true;
+            } else if (l.type === 'train' && l.name) {
+              trainLines.add(String(l.name));
+              hasTrain = true;
+            }
           }
-          const slat = Number(s.lat), slon = Number(s.lon);
+          const slat = Number(s.lat),
+            slon = Number(s.lon);
           if (slat && slon) {
             if (hasMetro) metroCoords.push([slat, slon]);
             if (hasTrain) trainCoords.push([slat, slon]);
@@ -98,7 +116,14 @@ export default defineAdapter([
         const lon = pts.length ? pts.reduce((a, p) => a + p[1], 0) / pts.length : avgLon;
         const lines = [...metroLines, ...trainLines];
         const modes = [...(metroLines.size ? ['subway'] : []), ...(trainLines.size ? ['commuter'] : [])];
-        const colors = [...new Set([...metroLines].map((m) => LINE_COLOR[m]).filter(Boolean).concat(trainLines.size ? ['#251E62'] : []))];
+        const colors = [
+          ...new Set(
+            [...metroLines]
+              .map((m) => LINE_COLOR[m])
+              .filter(Boolean)
+              .concat(trainLines.size ? ['#251E62'] : []),
+          ),
+        ];
         // Use g.cis (unique per stopGroup) rather than g.node, because Metro + rail interchange pairs share g.node
         const uid = g.cis ?? g.uniqueName ?? g.node;
         out.push({

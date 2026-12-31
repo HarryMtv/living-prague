@@ -3,20 +3,63 @@ import { COMMON_FRAG, COMMON_VERT, U } from './env.ts';
 
 // index order must match MAT in tools/bake/bake.py  [day colour]
 const PAL: [string, string][] = [
-  ['land', '#cdc5b3'], ['park', '#a3b57c'], ['wood', '#869b68'], ['grass', '#adbb85'], ['pitch', '#93b070'], ['cemetery', '#a9b68c'], ['golf', '#a6ba7d'], ['beach', '#e6d8b4'], ['wetland', '#a5ad84'], ['rock', '#b3ada2'],
-  ['residential', '#c9c4ae'], ['commercial', '#d4cabb'], ['industrial', '#c9c3b8'], ['campus', '#d2cfb4'], ['railyard', '#b8b0a3'], ['construction', '#cdb997'], ['parking', '#b9b4aa'], ['plaza', '#d9cbb3'], ['aerodrome', '#b9bd96'], ['apron', '#bdb9b0'],
-  ['pier', '#b39f84'], ['seawall', '#a1988a'], ['track', '#b56a50'], ['playground', '#cdb58b'], ['scrub', '#9ba878'], ['reserve', '#9fb07c'], ['pool', '#6fb7c4'], ['sidewalk', '#c3bbac'], ['footpath', '#d6cbb4'], ['service', '#a19b90'],
-  ['street', '#86837f'], ['avenue', '#7a7774'], ['highway', '#6f6d6b'], ['runway', '#6e6f72'], ['taxiway', '#8a8987'], ['rail', '#8d8274'], ['breakwater', '#9c948a'], ['water', '#4f7f8e'], ['deckside', '#b2aca2'], ['busway', '#a0685a'], ['concourse', '#c8c0b0'],
+  ['land', '#cdc5b3'],
+  ['park', '#a3b57c'],
+  ['wood', '#869b68'],
+  ['grass', '#adbb85'],
+  ['pitch', '#93b070'],
+  ['cemetery', '#a9b68c'],
+  ['golf', '#a6ba7d'],
+  ['beach', '#e6d8b4'],
+  ['wetland', '#a5ad84'],
+  ['rock', '#b3ada2'],
+  ['residential', '#c9c4ae'],
+  ['commercial', '#d4cabb'],
+  ['industrial', '#c9c3b8'],
+  ['campus', '#d2cfb4'],
+  ['railyard', '#b8b0a3'],
+  ['construction', '#cdb997'],
+  ['parking', '#b9b4aa'],
+  ['plaza', '#d9cbb3'],
+  ['aerodrome', '#b9bd96'],
+  ['apron', '#bdb9b0'],
+  ['pier', '#b39f84'],
+  ['seawall', '#a1988a'],
+  ['track', '#b56a50'],
+  ['playground', '#cdb58b'],
+  ['scrub', '#9ba878'],
+  ['reserve', '#9fb07c'],
+  ['pool', '#6fb7c4'],
+  ['sidewalk', '#c3bbac'],
+  ['footpath', '#d6cbb4'],
+  ['service', '#a19b90'],
+  ['street', '#86837f'],
+  ['avenue', '#7a7774'],
+  ['highway', '#6f6d6b'],
+  ['runway', '#6e6f72'],
+  ['taxiway', '#8a8987'],
+  ['rail', '#8d8274'],
+  ['breakwater', '#9c948a'],
+  ['water', '#4f7f8e'],
+  ['deckside', '#b2aca2'],
+  ['busway', '#a0685a'],
+  ['concourse', '#c8c0b0'],
 ];
-const col = PAL.map(([, c]) => { const k = new THREE.Color(c); return new THREE.Vector3(k.r, k.g, k.b); });
+const col = PAL.map(([, c]) => {
+  const k = new THREE.Color(c);
+  return new THREE.Vector3(k.r, k.g, k.b);
+});
 export const MATS = Object.fromEntries(PAL.map(([n], i) => [n, i]));
 
-const VERT = COMMON_VERT + /* glsl */ `
+const VERT =
+  COMMON_VERT +
+  /* glsl */ `
 attribute vec4 pos4; attribute vec4 attr; varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
-void main(){ vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vL=pos4.xz*2047.9375; vMat=A.x; vAcross=A.y/127.5-1.; vW8=A.z*.25; vInfo=A.w; vAlong=pos4.w*8191.75; gl_Position=projectionMatrix*viewMatrix*w; }`
-  ;
+void main(){ vec4 A=floor(attr*255.+.5); vec4 w=modelMatrix*vec4(pos4.xyz,1.); vW=w.xyz; vL=pos4.xz*2047.9375; vMat=A.x; vAcross=A.y/127.5-1.; vW8=A.z*.25; vInfo=A.w; vAlong=pos4.w*8191.75; gl_Position=projectionMatrix*viewMatrix*w; }`;
 
-const FRAG = COMMON_FRAG + /* glsl */ `
+const FRAG =
+  COMMON_FRAG +
+  /* glsl */ `
 varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
 uniform vec3 uPal[41]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
 uniform float uDetOn; uniform sampler2D uDetTex, uDetMask;
@@ -272,13 +315,36 @@ void main(){
 }`;
 
 export function groundMaterial(mode: 'base' | 'overlay' | 'structure' | 'far' | 'faroverlay') {
-  const far = mode.startsWith('far'), ov = mode === 'overlay' || mode === 'faroverlay';
+  const far = mode.startsWith('far'),
+    ov = mode === 'overlay' || mode === 'faroverlay';
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...U, uPal: { value: col }, uMode: { value: far ? 2 : 0 }, uMaskLo: { value: 0 }, uFarO: { value: new THREE.Vector2() }, uDetOn: { value: 0 }, uDetTex: { value: null }, uDetMask: { value: null } },
-    vertexShader: VERT, fragmentShader: FRAG, side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
+    uniforms: {
+      ...U,
+      uPal: { value: col },
+      uMode: { value: far ? 2 : 0 },
+      uMaskLo: { value: 0 },
+      uFarO: { value: new THREE.Vector2() },
+      uDetOn: { value: 0 },
+      uDetTex: { value: null },
+      uDetMask: { value: null },
+    },
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    side: mode === 'structure' || mode === 'base' || mode === 'far' ? THREE.DoubleSide : THREE.FrontSide,
   });
-  if (ov) { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -1.5; m.polygonOffsetUnits = -6; }
-  else if (mode === 'structure') { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -1600; }
-  else { m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 4; }
+  if (ov) {
+    m.depthWrite = false;
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = -1.5;
+    m.polygonOffsetUnits = -6;
+  } else if (mode === 'structure') {
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = -1;
+    m.polygonOffsetUnits = -1600;
+  } else {
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = 1;
+    m.polygonOffsetUnits = 4;
+  }
   return m;
 }

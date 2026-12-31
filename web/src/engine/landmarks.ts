@@ -63,7 +63,9 @@ export const glbDepthMaterial = new THREE.ShaderMaterial({
   polygonOffsetUnits: 2,
 });
 
-const GLB_VERT = COMMON_VERT + /* glsl */ `
+const GLB_VERT =
+  COMMON_VERT +
+  /* glsl */ `
 varying vec3 vW;
 varying vec3 vN;
 #if defined(USE_MAP) || defined(USE_EMISSIVE_MAP) || defined(USE_NORMAL_MAP)
@@ -85,7 +87,9 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
-const GLB_FRAG = COMMON_FRAG + /* glsl */ `
+const GLB_FRAG =
+  COMMON_FRAG +
+  /* glsl */ `
 varying vec3 vW;
 varying vec3 vN;
 #if defined(USE_MAP) || defined(USE_EMISSIVE_MAP) || defined(USE_NORMAL_MAP)
@@ -188,7 +192,7 @@ function wrapGlbMaterial(src: THREE.Material, hasVertexColor: boolean): THREE.Sh
   // Subtle nighttime glow for untextured window/glass/lamp materials (e.g. Open Landmarks GLBs)
   if (!m.emissiveMap && emitCol.r + emitCol.g + emitCol.b < 0.01) {
     if (/lamp/i.test(m.name)) emitCol.setRGB(1.1, 0.88, 0.52);
-    else if (/window|glass/i.test(m.name)) emitCol.setRGB(0.38, 0.30, 0.19);
+    else if (/window|glass/i.test(m.name)) emitCol.setRGB(0.38, 0.3, 0.19);
   }
   // glTF baseColorFactor is linear; engine shaders (buildings.ts) operate in sRGB-like albedo space
   const baseCol = m.color ? m.color.clone() : new THREE.Color(1, 1, 1);
@@ -257,7 +261,9 @@ export class Landmarks {
       const data = await res.json();
       const list: LandmarkSpec[] = Array.isArray(data) ? data : (data?.landmarks ?? []);
       this.items = list
-        .filter((s) => s && s.file && (typeof s.x === 'number' || (typeof s.lat === 'number' && typeof s.lon === 'number')))
+        .filter(
+          (s) => s && s.file && (typeof s.x === 'number' || (typeof s.lat === 'number' && typeof s.lon === 'number')),
+        )
         .map((spec) => {
           const x = typeof spec.x === 'number' ? spec.x : toX(spec.lon!);
           const z = typeof spec.z === 'number' ? spec.z : toZ(spec.lat!);
@@ -307,10 +313,14 @@ export class Landmarks {
         for (let k = 0; k < info.length; k += 7) {
           const nm = names[info[k + 6]];
           if (!nm || !item.hideRx.some((rx) => rx.test(nm))) continue;
-          const x0 = cx + info[k] * 0.25 - 0.5, x1 = cx + info[k + 2] * 0.25 + 0.5;
-          const za = cz - info[k + 1] * 0.25, zb = cz - info[k + 3] * 0.25;
-          const z0 = Math.min(za, zb) - 0.5, z1 = Math.max(za, zb) + 0.5;
-          const y0 = info[k + 4] * 0.25 - 4, y1 = info[k + 5] * 0.25 + 6;
+          const x0 = cx + info[k] * 0.25 - 0.5,
+            x1 = cx + info[k + 2] * 0.25 + 0.5;
+          const za = cz - info[k + 1] * 0.25,
+            zb = cz - info[k + 3] * 0.25;
+          const z0 = Math.min(za, zb) - 0.5,
+            z1 = Math.max(za, zb) + 0.5;
+          const y0 = info[k + 4] * 0.25 - 4,
+            y1 = info[k + 5] * 0.25 + 6;
           const rxReach = item.spec.hideBox ? Math.max(40, item.spec.hideBox[0] + 25, item.spec.hideBox[1] + 25) : 40;
           // Ensure this named box is actually near the landmark's coordinates
           if (item.x >= x0 - rxReach && item.x <= x1 + rxReach && item.z >= z0 - rxReach && item.z <= z1 + rxReach) {
@@ -329,10 +339,12 @@ export class Landmarks {
 
     let cut = 0;
     for (let k = 0; k < idx.length; k += 3) {
-      const o0 = idx[k] * 4, o1 = idx[k + 1] * 4, o2 = idx[k + 2] * 4;
-      const mx = cx + ((p[o0] + p[o1] + p[o2]) / 48);
+      const o0 = idx[k] * 4,
+        o1 = idx[k + 1] * 4,
+        o2 = idx[k + 2] * 4;
+      const mx = cx + (p[o0] + p[o1] + p[o2]) / 48;
       const my = (p[o0 + 1] + p[o1 + 1] + p[o2 + 1]) / 48;
-      const mz = cz + ((p[o0 + 2] + p[o1 + 2] + p[o2 + 2]) / 48);
+      const mz = cz + (p[o0 + 2] + p[o1 + 2] + p[o2 + 2]) / 48;
       let hit = false;
       for (let b = 0; b < aabbs.length; b++) {
         const bx = aabbs[b];
@@ -345,7 +357,8 @@ export class Landmarks {
         for (let b = 0; b < obbs.length; b++) {
           const o = obbs[b];
           if (my > o[6]) continue;
-          const dx = mx - o[0], dz = mz - o[1];
+          const dx = mx - o[0],
+            dz = mz - o[1];
           const lx = dx * o[2] - dz * o[3];
           const lz = dx * o[3] + dz * o[2];
           if (Math.abs(lx) <= o[4] && Math.abs(lz) <= o[5]) {
@@ -392,48 +405,51 @@ export class Landmarks {
     this.inflight++;
     const q = item.spec.v || this.version;
     const url = `/city/landmarks/${encodeURIComponent(item.spec.file)}${q ? `?v=${encodeURIComponent(q)}` : ''}`;
-    this.loader.loadAsync(url).then((gltf) => {
-      const root = gltf.scene;
-      const y = typeof item.spec.y === 'number'
-        ? item.spec.y
-        : this.heightFn(item.x, item.z) + (item.spec.yOffset ?? 0);
-      root.position.set(item.x, y, item.z);
-      if (item.spec.rotY) root.rotation.y = (item.spec.rotY * Math.PI) / 180;
-      if (item.spec.scale && item.spec.scale !== 1) root.scale.setScalar(item.spec.scale);
+    this.loader
+      .loadAsync(url)
+      .then((gltf) => {
+        const root = gltf.scene;
+        const y =
+          typeof item.spec.y === 'number' ? item.spec.y : this.heightFn(item.x, item.z) + (item.spec.yOffset ?? 0);
+        root.position.set(item.x, y, item.z);
+        if (item.spec.rotY) root.rotation.y = (item.spec.rotY * Math.PI) / 180;
+        if (item.spec.scale && item.spec.scale !== 1) root.scale.setScalar(item.spec.scale);
 
-      const meshes: THREE.Mesh[] = [];
-      root.traverse((obj) => {
-        if (!(obj as THREE.Mesh).isMesh) return;
-        const mesh = obj as THREE.Mesh;
-        if (mesh.geometry && !mesh.geometry.attributes.normal) mesh.geometry.computeVertexNormals();
-        const hasVCol = !!mesh.geometry?.attributes?.color;
-        if (Array.isArray(mesh.material)) {
-          mesh.material = mesh.material.map((m) => wrapGlbMaterial(m, hasVCol));
-        } else if (mesh.material) {
-          mesh.material = wrapGlbMaterial(mesh.material, hasVCol);
-        }
-        mesh.renderOrder = 7;
-        mesh.userData.cast = true;
-        mesh.userData.depth = glbDepthMaterial;
-        meshes.push(mesh);
+        const meshes: THREE.Mesh[] = [];
+        root.traverse((obj) => {
+          if (!(obj as THREE.Mesh).isMesh) return;
+          const mesh = obj as THREE.Mesh;
+          if (mesh.geometry && !mesh.geometry.attributes.normal) mesh.geometry.computeVertexNormals();
+          const hasVCol = !!mesh.geometry?.attributes?.color;
+          if (Array.isArray(mesh.material)) {
+            mesh.material = mesh.material.map((m) => wrapGlbMaterial(m, hasVCol));
+          } else if (mesh.material) {
+            mesh.material = wrapGlbMaterial(mesh.material, hasVCol);
+          }
+          mesh.renderOrder = 7;
+          mesh.userData.cast = true;
+          mesh.userData.depth = glbDepthMaterial;
+          meshes.push(mesh);
+        });
+
+        root.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(root);
+        box.getBoundingSphere(item.sphere);
+
+        item.root = root;
+        item.meshes = meshes;
+        item.state = 2;
+        item.lastUsed = this.frame;
+        this.group.add(root);
+        this.onChange?.();
+      })
+      .catch((err) => {
+        console.warn(`landmark ${item.spec.id} failed:`, err);
+        item.state = 3;
+      })
+      .finally(() => {
+        this.inflight--;
       });
-
-      root.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(root);
-      box.getBoundingSphere(item.sphere);
-
-      item.root = root;
-      item.meshes = meshes;
-      item.state = 2;
-      item.lastUsed = this.frame;
-      this.group.add(root);
-      this.onChange?.();
-    }).catch((err) => {
-      console.warn(`landmark ${item.spec.id} failed:`, err);
-      item.state = 3;
-    }).finally(() => {
-      this.inflight--;
-    });
   }
 
   /** Stream in nearby GLB landmarks, evict distant ones to keep VRAM bounded, and register shadow casters. */

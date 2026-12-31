@@ -11,7 +11,13 @@
   "sea": [42.0, -71.15, 42.68, -70.2],
   "air": { "lat": 42.36, "lon": -71.0, "nm": 60 },
   "airport": {
-    "icao": "KBOS", "iata": "BOS", "name": "Logan", "lat": 42.3643, "lon": -71.0052, "groundM": 5, "geoidM": -28,
+    "icao": "KBOS",
+    "iata": "BOS",
+    "name": "Logan",
+    "lat": 42.3643,
+    "lon": -71.0052,
+    "groundM": 5,
+    "geoidM": -28,
     "runways": [
       ["4L", 42.357997, -71.014344, "22R", 42.378322, -71.004511],
       ["4R", 42.351064, -71.011801, "22L", 42.376923, -70.999288],
@@ -47,10 +53,18 @@
   ],
   "labels": {
     "water": [
-      ["Boston Harbor", 5200, 1900, 60], ["Massachusetts Bay", 24500, -4200, 200], ["Charles River", -1900, -330, 14],
-      ["Inner Harbor", 1750, -820, 12], ["Mystic River", -900, -4200, 14], ["Dorchester Bay", 2500, 4500, 24],
-      ["Quincy Bay", 5200, 8400, 24], ["Hingham Bay", 11800, 8000, 24], ["Fort Point Channel", 820, 620, 4],
-      ["Chelsea Creek", 3200, -3700, 8], ["Nantasket Roads", 12000, 4700, 30], ["Broad Sound", 8300, -7000, 60],
+      ["Boston Harbor", 5200, 1900, 60],
+      ["Massachusetts Bay", 24500, -4200, 200],
+      ["Charles River", -1900, -330, 14],
+      ["Inner Harbor", 1750, -820, 12],
+      ["Mystic River", -900, -4200, 14],
+      ["Dorchester Bay", 2500, 4500, 24],
+      ["Quincy Bay", 5200, 8400, 24],
+      ["Hingham Bay", 11800, 8000, 24],
+      ["Fort Point Channel", 820, 620, 4],
+      ["Chelsea Creek", 3200, -3700, 8],
+      ["Nantasket Roads", 12000, 4700, 30],
+      ["Broad Sound", 8300, -7000, 60],
       ["President Roads", 7300, 2300, 18]
     ],
     "squares": "^(Kenmore|Copley|Harvard|Central|Inman|Kendall|Davis|Union|Porter|Nubian|Post Office|Maverick|Day|Andrew|Edward Everett|Teele|Ball|Magoun|Cleveland|Coolidge|Bowdoin|Scollay|Park Street|Powder House|Winter Hill|Bell)\\b"
@@ -71,11 +85,19 @@
     "buildingRest": "Footprint: OpenStreetMap and Overture. Height: USGS LiDAR 2013–14, OSM or City of Cambridge; may predate recent construction",
     "form": "City form is official and LiDAR survey data; colors, windows and trees are stylized.",
     "credits": [
-      "City form: City of Boston Planning Department (PDDL), © ", ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"],
-      ", Overture Maps Foundation, City of Cambridge GIS, USGS 3DEP. Transit: MBTA and MassDOT. Aircraft: ", ["adsb.fi", "https://adsb.fi/"], " and ",
-      ["adsb.lol", "https://adsb.lol/"], " (ODbL). Weather and water: NOAA, NWS, USGS, ", ["Open-Meteo", "https://open-meteo.com/"], " (CC BY 4.0), ",
-      ["Iowa Environmental Mesonet", "https://mesonet.agron.iastate.edu/"], ", NERACOOS. Bikes: Bluebikes. Cities: Boston, Cambridge and Somerville open data. Science: ",
-      ["iNaturalist", "https://www.inaturalist.org/"], ", WHOI Robots4Whales, CelesTrak, IODA, RIPE NCC, TransitMatters. "
+      "City form: City of Boston Planning Department (PDDL), © ",
+      ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"],
+      ", Overture Maps Foundation, City of Cambridge GIS, USGS 3DEP. Transit: MBTA and MassDOT. Aircraft: ",
+      ["adsb.fi", "https://adsb.fi/"],
+      " and ",
+      ["adsb.lol", "https://adsb.lol/"],
+      " (ODbL). Weather and water: NOAA, NWS, USGS, ",
+      ["Open-Meteo", "https://open-meteo.com/"],
+      " (CC BY 4.0), ",
+      ["Iowa Environmental Mesonet", "https://mesonet.agron.iastate.edu/"],
+      ", NERACOOS. Bikes: Bluebikes. Cities: Boston, Cambridge and Somerville open data. Science: ",
+      ["iNaturalist", "https://www.inaturalist.org/"],
+      ", WHOI Robots4Whales, CelesTrak, IODA, RIPE NCC, TransitMatters. "
     ],
     "standing": "A personal, non-commercial alpha built with AI-assisted development. Not affiliated with or endorsed by the MBTA, the City of Boston or any data provider. Not for navigation, safety or travel decisions. No accounts, no tracking."
   },

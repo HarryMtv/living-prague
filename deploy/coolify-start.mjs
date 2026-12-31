@@ -25,14 +25,21 @@ function readTilesEnv() {
 
 async function ensureTiles() {
   const envFile = readTilesEnv();
-  const url = (process.env.TILES_URL || (envFile.CITY_URL && envFile.CITY_FILE ? `${envFile.CITY_URL.replace(/\/+$/, '')}/${envFile.CITY_FILE}` : '')).trim();
-  const expectedSha = (process.env.TILES_SHA256 || (!process.env.TILES_URL ? envFile.CITY_SHA256 : '') || '').trim().toLowerCase();
+  const url = (
+    process.env.TILES_URL ||
+    (envFile.CITY_URL && envFile.CITY_FILE ? `${envFile.CITY_URL.replace(/\/+$/, '')}/${envFile.CITY_FILE}` : '')
+  ).trim();
+  const expectedSha = (process.env.TILES_SHA256 || (!process.env.TILES_URL ? envFile.CITY_SHA256 : '') || '')
+    .trim()
+    .toLowerCase();
   const prev = existsSync(MARKER) ? readFileSync(MARKER, 'utf8').trim() : '';
 
   if (existsSync(META) && (!url || prev === url)) return;
   if (!url) {
     if (!existsSync(META)) {
-      console.warn(`[coolify] ${META} is missing and TILES_URL is not set. Upload web/public/city/ to the tiles volume or set TILES_URL to a city tarball URL.`);
+      console.warn(
+        `[coolify] ${META} is missing and TILES_URL is not set. Upload web/public/city/ to the tiles volume or set TILES_URL to a city tarball URL.`,
+      );
     }
     return;
   }
@@ -57,7 +64,11 @@ async function ensureTiles() {
   mkdirSync(TILES, { recursive: true });
   for (const sub of ['r', 'years']) rmSync(join(TILES, sub), { recursive: true, force: true });
   const ex = spawnSync('tar', ['-xf', tmp, '--strip-components=1', '-C', TILES], { stdio: 'inherit' });
-  try { unlinkSync(tmp); } catch { /* ignore */ }
+  try {
+    unlinkSync(tmp);
+  } catch {
+    /* ignore */
+  }
   if (ex.status !== 0) throw new Error(`tar extract failed with status ${ex.status}`);
 
   writeFileSync(MARKER, url + '\n');

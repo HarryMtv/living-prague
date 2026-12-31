@@ -1,13 +1,9 @@
 {
   "name": "living-boston",
-  "private": true,
   "version": "0.1.0",
-  "type": "module",
+  "private": true,
   "description": "A miniature Prague that runs on the real city's data.",
-  "packageManager": "pnpm@11.29.1",
-  "engines": {
-    "node": "^22.22.1 || ^24.11.0 || >=26.0.0"
-  },
+  "type": "module",
   "scripts": {
     "dev": "concurrently -k -n server,web \"tsx watch --clear-screen=false server/src/main.ts\" \"vp dev\"",
     "dev:server": "tsx watch --clear-screen=false server/src/main.ts",
@@ -44,5 +40,9 @@
     "playwright": "^1.65.1",
     "typescript": "^7.0.2",
     "vite-plus": "^1.12.0"
-  }
+  },
+  "engines": {
+    "node": "^22.22.1 || ^24.11.0 || >=26.0.0"
+  },
+  "packageManager": "pnpm@11.29.1"
 }

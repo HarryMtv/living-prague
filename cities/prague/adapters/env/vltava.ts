@@ -42,11 +42,19 @@ export default defineAdapter({
       const m = await ctx.json<any>(META_URL, { timeoutMs: 20e3 });
       const cols: string[] = String(m?.data?.data?.header ?? '').split(',');
       const ix = (k: string) => cols.indexOf(k);
-      const iId = ix('objID'), iName = ix('STATION_NAME'), iStream = ix('STREAM_NAME'), iLat = ix('GEOGR1'), iLon = ix('GEOGR2');
-      const i1h = ix('SPA1H'), i2h = ix('SPA2H'), i3h = ix('SPA3H'), i1q = ix('SPA1Q');
+      const iId = ix('objID'),
+        iName = ix('STATION_NAME'),
+        iStream = ix('STREAM_NAME'),
+        iLat = ix('GEOGR1'),
+        iLon = ix('GEOGR2');
+      const i1h = ix('SPA1H'),
+        i2h = ix('SPA2H'),
+        i3h = ix('SPA3H'),
+        i1q = ix('SPA1Q');
       stations = [];
       for (const row of m?.data?.data?.values ?? []) {
-        const lat = +row[iLat], lon = +row[iLon];
+        const lat = +row[iLat],
+          lon = +row[iLon];
         if (!row[iId] || !Number.isFinite(lat) || !Number.isFinite(lon) || !inBounds(lat, lon)) continue;
         stations.push({
           id: String(row[iId]),
@@ -65,20 +73,35 @@ export default defineAdapter({
     }
 
     const res = await Promise.allSettled(
-      stations.map((s) => ctx.json<any>(`${DATA_BASE}${s.id}.json`, { timeoutMs: 15e3 }).then((d) => ({ s, d })))
+      stations.map((s) => ctx.json<any>(`${DATA_BASE}${s.id}.json`, { timeoutMs: 15e3 }).then((d) => ({ s, d }))),
     );
 
     const out: Entity[] = [];
     const events: CityEvent[] = [];
-    let primary: { levelCm?: number; flowM3s?: number; tempC?: number; change3hCm?: number; stage: number; station: string; t: number } | undefined;
+    let primary:
+      | {
+          levelCm?: number;
+          flowM3s?: number;
+          tempC?: number;
+          change3hCm?: number;
+          stage: number;
+          station: string;
+          t: number;
+        }
+      | undefined;
 
     for (const item of res) {
       if (item.status !== 'fulfilled') continue;
       const { s, d } = item.value;
       const list: any[] = d?.objList?.[0]?.tsList ?? [];
-      const series = (id: string) => list.find((x) => x.tsConID === id)?.tsData as { dt: string; value: number }[] | undefined;
-      const hArr = series('H'), qArr = series('Q'), tArr = series('TH');
-      const hLast = hArr?.at(-1), qLast = qArr?.at(-1), tLast = tArr?.at(-1);
+      const series = (id: string) =>
+        list.find((x) => x.tsConID === id)?.tsData as { dt: string; value: number }[] | undefined;
+      const hArr = series('H'),
+        qArr = series('Q'),
+        tArr = series('TH');
+      const hLast = hArr?.at(-1),
+        qLast = qArr?.at(-1),
+        tLast = tArr?.at(-1);
       const t = ts(hLast?.dt ?? qLast?.dt);
       if (!t || Date.now() - t > 6 * 3600e3) continue;
 
@@ -89,7 +112,8 @@ export default defineAdapter({
       const prev3h = hArr && hArr.length > 18 ? num(hArr[hArr.length - 19]?.value) : undefined;
       const change3hCm = levelCm !== undefined && prev3h !== undefined ? r(levelCm - prev3h, 1) : undefined;
       const st = floodStage(levelCm, s);
-      const trend = change3hCm === undefined ? st.label : `${st.label} (${change3hCm > 0 ? '+' : ''}${change3hCm} cm / 3h)`;
+      const trend =
+        change3hCm === undefined ? st.label : `${st.label} (${change3hCm > 0 ? '+' : ''}${change3hCm} cm / 3h)`;
 
       out.push({
         id: 'chmi-vltava:' + s.id,
@@ -125,7 +149,10 @@ export default defineAdapter({
           kind: 'flood',
           source: 'chmi-vltava',
           title: `${st.label}: ${s.stream} at ${s.name} (${levelCm} cm)`,
-          detail: flowM3s !== undefined ? `Flow ${flowM3s} m³/s · 1st degree threshold ${s.spa1h} cm.` : `1st degree threshold ${s.spa1h} cm.`,
+          detail:
+            flowM3s !== undefined
+              ? `Flow ${flowM3s} m³/s · 1st degree threshold ${s.spa1h} cm.`
+              : `1st degree threshold ${s.spa1h} cm.`,
           lat: s.lat,
           lon: s.lon,
           place: s.name,

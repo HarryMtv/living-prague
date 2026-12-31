@@ -62,7 +62,12 @@ export interface Adapter {
 export const defineAdapter = <T extends Adapter | Adapter[]>(a: T): T => a;
 
 export class HttpError extends Error {
-  constructor(public status: number, public url: string, public retryAfterMs?: number, body = '') {
+  constructor(
+    public status: number,
+    public url: string,
+    public retryAfterMs?: number,
+    body = '',
+  ) {
     super(`HTTP ${status} ${new URL(url).host}${body ? ': ' + body.slice(0, 160) : ''}`);
   }
 }
@@ -90,8 +95,14 @@ export function localTime(s: string): number | undefined {
   return guess;
 }
 const fmt = new Intl.DateTimeFormat('en-US', {
-  timeZone: CITY.tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
-  hour: '2-digit', minute: '2-digit', second: '2-digit',
+  timeZone: CITY.tz,
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
 });
 export function localOffsetMs(t: number): number {
   const p: Record<string, string> = {};
@@ -106,11 +117,19 @@ export function localDate(t = Date.now()): string {
 /** Strip tags/entities and collapse whitespace. */
 export function plain(html: unknown, max = 400): string {
   const s = String(html ?? '')
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
-    .replace(/&#0?39;|&apos;|&rsquo;|&#8217;/g, '’').replace(/&ndash;|&#8211;/g, '–').replace(/&mdash;|&#8212;/g, '—')
-    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(+n, 0x10ffff))).replace(/&amp;/g, '&')
-    .replace(/\s+/g, ' ').trim();
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;|&rsquo;|&#8217;/g, '’')
+    .replace(/&ndash;|&#8211;/g, '–')
+    .replace(/&mdash;|&#8212;/g, '—')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(+n, 0x10ffff)))
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim();
   return s.length > max ? s.slice(0, max - 1).trimEnd() + '…' : s;
 }
 
@@ -119,21 +138,42 @@ export function redact(s: string): string {
   return s
     .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]')
     .replace(/(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g, '[phone]')
-    .replace(/\b(?:MA\s+)?(?:licen[cs]e\s+plate|plate|registration|reg\.?)\s*(?:#|no\.?|number|:)\s*:?\s*[A-Z0-9]{4,8}\b/gi, '[plate]');
+    .replace(
+      /\b(?:MA\s+)?(?:licen[cs]e\s+plate|plate|registration|reg\.?)\s*(?:#|no\.?|number|:)\s*:?\s*[A-Z0-9]{4,8}\b/gi,
+      '[plate]',
+    );
 }
 
 /** Minimal RFC-4180 CSV → objects. */
 export function csv(text: string): Record<string, string>[] {
-  const rows: string[][] = []; let row: string[] = [], f = '', q = false;
+  const rows: string[][] = [];
+  let row: string[] = [],
+    f = '',
+    q = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
-    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
-    else if (c === '"') q = true;
-    else if (c === ',') { row.push(f); f = ''; }
-    else if (c === '\n') { row.push(f.endsWith('\r') ? f.slice(0, -1) : f); rows.push(row); row = []; f = ''; }
-    else f += c;
+    if (q) {
+      if (c === '"') {
+        if (text[i + 1] === '"') {
+          f += '"';
+          i++;
+        } else q = false;
+      } else f += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') {
+      row.push(f);
+      f = '';
+    } else if (c === '\n') {
+      row.push(f.endsWith('\r') ? f.slice(0, -1) : f);
+      rows.push(row);
+      row = [];
+      f = '';
+    } else f += c;
   }
-  if (f || row.length) { row.push(f); rows.push(row); }
+  if (f || row.length) {
+    row.push(f);
+    rows.push(row);
+  }
   const head = rows.shift()?.map((h) => h.trim().replace(/^﻿/, '')) ?? [];
   return rows.filter((r) => r.length > 1 || r[0]).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
 }
@@ -141,10 +181,12 @@ export function csv(text: string): Record<string, string>[] {
 /** Tiny tolerant XML helpers for feeds: every <tag ...>inner</tag> at any depth. */
 export function xmlAll(xml: string, tag: string): { attrs: Record<string, string>; inner: string }[] {
   const re = new RegExp(`<${tag}(\\s[^>]*?)?(?:/>|>([\\s\\S]*?)</${tag}>)`, 'g');
-  const out = []; let m;
+  const out = [];
+  let m;
   while ((m = re.exec(xml))) {
     const attrs: Record<string, string> = {};
-    for (const a of (m[1] ?? '').matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[a[1]] = a[2] ?? a[3] ?? '';
+    for (const a of (m[1] ?? '').matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g))
+      attrs[a[1]] = a[2] ?? a[3] ?? '';
     out.push({ attrs, inner: m[2] ?? '' });
   }
   return out;
@@ -155,34 +197,62 @@ export function xmlText(xml: string, tag: string): string {
 }
 
 /** Minimal iCalendar → events (no RRULE expansion). */
-export function ical(text: string): { summary: string; description: string; location: string; url: string; uid: string; start?: number; end?: number }[] {
+export function ical(text: string): {
+  summary: string;
+  description: string;
+  location: string;
+  url: string;
+  uid: string;
+  start?: number;
+  end?: number;
+}[] {
   const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
-  const out: any[] = []; let cur: any = null;
+  const out: any[] = [];
+  let cur: any = null;
   const un = (s: string) => s.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1');
   const time = (key: string, v: string) => {
-    const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/.exec(v); if (!m) return undefined;
+    const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/.exec(v);
+    if (!m) return undefined;
     if (m[7]) return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
     return localTime(`${m[1]}-${m[2]}-${m[3]} ${m[4] ?? '00'}:${m[5] ?? '00'}:${m[6] ?? '00'}`);
   };
   for (const l of lines) {
-    if (l === 'BEGIN:VEVENT') { cur = { summary: '', description: '', location: '', url: '', uid: '' }; continue; }
-    if (l === 'END:VEVENT') { if (cur) out.push(cur); cur = null; continue; }
+    if (l === 'BEGIN:VEVENT') {
+      cur = { summary: '', description: '', location: '', url: '', uid: '' };
+      continue;
+    }
+    if (l === 'END:VEVENT') {
+      if (cur) out.push(cur);
+      cur = null;
+      continue;
+    }
     if (!cur) continue;
-    const i = l.indexOf(':'); if (i < 0) continue;
-    const key = l.slice(0, i), v = l.slice(i + 1), k = key.split(';')[0];
-    if (k === 'SUMMARY') cur.summary = un(v); else if (k === 'DESCRIPTION') cur.description = un(v);
-    else if (k === 'LOCATION') cur.location = un(v); else if (k === 'URL') cur.url = v; else if (k === 'UID') cur.uid = v;
-    else if (k === 'DTSTART') cur.start = time(key, v); else if (k === 'DTEND') cur.end = time(key, v);
+    const i = l.indexOf(':');
+    if (i < 0) continue;
+    const key = l.slice(0, i),
+      v = l.slice(i + 1),
+      k = key.split(';')[0];
+    if (k === 'SUMMARY') cur.summary = un(v);
+    else if (k === 'DESCRIPTION') cur.description = un(v);
+    else if (k === 'LOCATION') cur.location = un(v);
+    else if (k === 'URL') cur.url = v;
+    else if (k === 'UID') cur.uid = v;
+    else if (k === 'DTSTART') cur.start = time(key, v);
+    else if (k === 'DTEND') cur.end = time(key, v);
   }
   return out;
 }
 
 export function distM(aLat: number, aLon: number, bLat: number, bLon: number): number {
-  const k = Math.PI / 180, x = (bLon - aLon) * k * Math.cos(((aLat + bLat) / 2) * k), y = (bLat - aLat) * k;
+  const k = Math.PI / 180,
+    x = (bLon - aLon) * k * Math.cos(((aLat + bLat) / 2) * k),
+    y = (bLat - aLat) * k;
   return Math.hypot(x, y) * 6371008.8;
 }
 export function bearing(aLat: number, aLon: number, bLat: number, bLon: number): number {
-  const k = Math.PI / 180, y = Math.sin((bLon - aLon) * k) * Math.cos(bLat * k);
-  const x = Math.cos(aLat * k) * Math.sin(bLat * k) - Math.sin(aLat * k) * Math.cos(bLat * k) * Math.cos((bLon - aLon) * k);
+  const k = Math.PI / 180,
+    y = Math.sin((bLon - aLon) * k) * Math.cos(bLat * k);
+  const x =
+    Math.cos(aLat * k) * Math.sin(bLat * k) - Math.sin(aLat * k) * Math.cos(bLat * k) * Math.cos((bLon - aLon) * k);
   return (Math.atan2(y, x) / k + 360) % 360;
 }

@@ -63,14 +63,25 @@
     "buildingRest": "Outer suburbs: OpenStreetMap and Overture Maps footprints and heights.",
     "form": "Prague building forms are from the official IPR Praha 3D city model; colors, windows and trees are stylized.",
     "credits": [
-      "City 3D model: ", ["IPR Praha / Geoportál Praha", "https://geoportalpraha.cz/"], " (CC BY 4.0), © ",
+      "City 3D model: ",
+      ["IPR Praha / Geoportál Praha", "https://geoportalpraha.cz/"],
+      " (CC BY 4.0), © ",
       ["OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"],
-      ", Overture Maps Foundation, AWS Terrain Tiles. Transit & air quality: ", ["PID / ROPID", "https://pid.cz/o-systemu/opendata/"],
-      " and ", ["Golemio / Operator ICT", "https://api.golemio.cz/"],
-      " (CC BY 4.0). Bikes: nextbike Praha. Aircraft: ", ["adsb.fi", "https://adsb.fi/"], " and ", ["adsb.lol", "https://adsb.lol/"],
-      " (ODbL). Weather & Vltava gauges: ", ["ČHMÚ", "https://opendata.chmi.cz/"], " (CC BY 4.0), AviationWeather.gov (LKPR), ",
-      ["Open-Meteo", "https://open-meteo.com/"], " (CC BY 4.0). Science: ",
-      ["iNaturalist", "https://www.inaturalist.org/"], ", CelesTrak, USGS. "
+      ", Overture Maps Foundation, AWS Terrain Tiles. Transit & air quality: ",
+      ["PID / ROPID", "https://pid.cz/o-systemu/opendata/"],
+      " and ",
+      ["Golemio / Operator ICT", "https://api.golemio.cz/"],
+      " (CC BY 4.0). Bikes: nextbike Praha. Aircraft: ",
+      ["adsb.fi", "https://adsb.fi/"],
+      " and ",
+      ["adsb.lol", "https://adsb.lol/"],
+      " (ODbL). Weather & Vltava gauges: ",
+      ["ČHMÚ", "https://opendata.chmi.cz/"],
+      " (CC BY 4.0), AviationWeather.gov (LKPR), ",
+      ["Open-Meteo", "https://open-meteo.com/"],
+      " (CC BY 4.0). Science: ",
+      ["iNaturalist", "https://www.inaturalist.org/"],
+      ", CelesTrak, USGS. "
     ],
     "standing": "An independent experiment. Not affiliated with or endorsed by the City of Prague, PID or any data provider. Not for navigation, safety or travel decisions."
   }

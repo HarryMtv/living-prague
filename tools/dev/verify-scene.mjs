@@ -25,11 +25,23 @@ const VIEWS = [
 function findChromium() {
   const cacheDir = path.join(os.homedir(), 'Library/Caches/ms-playwright');
   if (fs.existsSync(cacheDir)) {
-    const dirs = fs.readdirSync(cacheDir).filter((d) => d.startsWith('chromium-')).sort().reverse();
+    const dirs = fs
+      .readdirSync(cacheDir)
+      .filter((d) => d.startsWith('chromium-'))
+      .sort()
+      .reverse();
     for (const d of dirs) {
-      const macArm = path.join(cacheDir, d, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
+      const macArm = path.join(
+        cacheDir,
+        d,
+        'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+      );
       if (fs.existsSync(macArm)) return macArm;
-      const macX64 = path.join(cacheDir, d, 'chrome-mac/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
+      const macX64 = path.join(
+        cacheDir,
+        d,
+        'chrome-mac/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+      );
       if (fs.existsSync(macX64)) return macX64;
     }
   }

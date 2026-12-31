@@ -21,7 +21,9 @@ import * as THREE from 'three';
  *   7 (3,1) — Civic / palace (grand arched window with decorative balustrade)
  */
 
-const W = 1024, H = 512, S = 256;
+const W = 1024,
+  H = 512,
+  S = 256;
 
 function drawBay(ctx: CanvasRenderingContext2D, idx: number) {
   const ox = (idx % 4) * S;
@@ -40,16 +42,31 @@ function drawBay(ctx: CanvasRenderingContext2D, idx: number) {
 
   /** Draws a recessed window opening with optional arch top, frame, mullions, sill & lintel. */
   const drawWindow = (opts: {
-    x0: number; x1: number; y0: number; y1: number;
+    x0: number;
+    x1: number;
+    y0: number;
+    y1: number;
     arched?: boolean;
     vMullions?: number; // vertical bars inside pane
-    hBar?: number;      // horizontal transom y in [0..1] of window height
-    frame?: number;     // frame thickness in normalized tile units
+    hBar?: number; // horizontal transom y in [0..1] of window height
+    frame?: number; // frame thickness in normalized tile units
     sill?: boolean;
     lintel?: 'flat' | 'pediment' | 'keystone' | 'none';
     balustrade?: boolean;
   }) => {
-    const { x0, x1, y0, y1, arched = false, vMullions = 1, hBar = 0.32, frame = 0.022, sill = true, lintel = 'flat', balustrade = false } = opts;
+    const {
+      x0,
+      x1,
+      y0,
+      y1,
+      arched = false,
+      vMullions = 1,
+      hBar = 0.32,
+      frame = 0.022,
+      sill = true,
+      lintel = 'flat',
+      balustrade = false,
+    } = opts;
     const cx = (x0 + x1) * 0.5;
     const rw = (x1 - x0) * 0.5;
     const archR = arched ? rw : 0;
@@ -65,7 +82,12 @@ function drawBay(ctx: CanvasRenderingContext2D, idx: number) {
       ctx.closePath();
       ctx.fill();
     } else {
-      ctx.fillRect(px(x0 - frame * 1.35), py(y0 - frame * 1.15), (x1 - x0 + frame * 2.7) * S, (y1 - y0 + frame * 2.1) * S);
+      ctx.fillRect(
+        px(x0 - frame * 1.35),
+        py(y0 - frame * 1.15),
+        (x1 - x0 + frame * 2.7) * S,
+        (y1 - y0 + frame * 2.1) * S,
+      );
     }
 
     // 2. Decorative lintel / pediment / keystone above window
@@ -144,7 +166,7 @@ function drawBay(ctx: CanvasRenderingContext2D, idx: number) {
     drawWindow({ x0: 0.28, x1: 0.72, y0: 0.22, y1: 0.76, vMullions: 1, hBar: 0.34, lintel: 'flat' });
   } else if (idx === 1) {
     // Historic XIX-c. tenement: tall window with moulded lintel
-    drawWindow({ x0: 0.26, x1: 0.74, y0: 0.19, y1: 0.78, vMullions: 1, hBar: 0.30, lintel: 'flat' });
+    drawWindow({ x0: 0.26, x1: 0.74, y0: 0.19, y1: 0.78, vMullions: 1, hBar: 0.3, lintel: 'flat' });
   } else if (idx === 2) {
     // Baroque / brownstone: subtle corner pilasters + triangular pediment
     ctx.fillStyle = 'rgba(238, 0, 55, 0.97)';
@@ -161,27 +183,57 @@ function drawBay(ctx: CanvasRenderingContext2D, idx: number) {
     ctx.fillStyle = 'rgba(196, 0, 0, 0.90)';
     ctx.fillRect(px(0), py(0), 0.014 * S, S);
     ctx.fillRect(px(0), py(0), S, 0.016 * S);
-    drawWindow({ x0: 0.14, x1: 0.86, y0: 0.24, y1: 0.72, vMullions: 2, hBar: 0.26, frame: 0.016, lintel: 'none', sill: true });
+    drawWindow({
+      x0: 0.14,
+      x1: 0.86,
+      y0: 0.24,
+      y1: 0.72,
+      vMullions: 2,
+      hBar: 0.26,
+      frame: 0.016,
+      lintel: 'none',
+      sill: true,
+    });
   } else if (idx === 5) {
     // Modern glass curtain wall: dark spandrel + full-width glazing + slim aluminum mullions
     ctx.fillStyle = 'rgba(190, 60, 0, 0.95)';
     ctx.fillRect(ox, oy, S, S);
     ctx.fillStyle = 'rgba(232, 255, 0, 0.96)';
-    ctx.fillRect(px(0.03), py(0.10), 0.94 * S, 0.78 * S);
+    ctx.fillRect(px(0.03), py(0.1), 0.94 * S, 0.78 * S);
     ctx.fillStyle = 'rgba(220, 0, 120, 0.98)';
     ctx.fillRect(px(0), py(0), 0.035 * S, S);
     ctx.fillRect(px(0.965), py(0), 0.035 * S, S);
     ctx.fillRect(px(0), py(0.88), S, 0.12 * S);
-    ctx.fillRect(px(0), py(0), S, 0.10 * S);
+    ctx.fillRect(px(0), py(0), S, 0.1 * S);
   } else if (idx === 6) {
     // Industrial loft: wide steel-framed multi-pane window
-    drawWindow({ x0: 0.12, x1: 0.88, y0: 0.26, y1: 0.70, vMullions: 3, hBar: 0.50, frame: 0.015, lintel: 'none', sill: true });
+    drawWindow({
+      x0: 0.12,
+      x1: 0.88,
+      y0: 0.26,
+      y1: 0.7,
+      vMullions: 3,
+      hBar: 0.5,
+      frame: 0.015,
+      lintel: 'none',
+      sill: true,
+    });
   } else {
     // Civic / palace: grand arched window with balustrade
     ctx.fillStyle = 'rgba(240, 0, 70, 0.97)';
     ctx.fillRect(px(0), py(0), 0.07 * S, S);
     ctx.fillRect(px(0.93), py(0), 0.07 * S, S);
-    drawWindow({ x0: 0.22, x1: 0.78, y0: 0.16, y1: 0.82, arched: true, vMullions: 1, hBar: 0.36, lintel: 'keystone', balustrade: true });
+    drawWindow({
+      x0: 0.22,
+      x1: 0.78,
+      y0: 0.16,
+      y1: 0.82,
+      arched: true,
+      vMullions: 1,
+      hBar: 0.36,
+      lintel: 'keystone',
+      balustrade: true,
+    });
   }
 }
 

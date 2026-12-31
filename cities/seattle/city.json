@@ -25,22 +25,26 @@
     ]
   },
   "transit": [
-    { "id": "kcm", "name": "King County Metro", "vehicles": "https://s3.amazonaws.com/kcm-alerts-realtime-prod/vehiclepositions.pb", "gtfs": "https://metro.kingcounty.gov/GTFS/google_transit.zip" },
-    { "id": "soundtransit", "name": "Sound Transit", "vehicles": "https://feeds.sound-transit.continuousgtfs.io/vehicle_positions.pb", "gtfs": "https://www.soundtransit.org/GTFS-rail/40_gtfs.zip" }
+    {
+      "id": "kcm",
+      "name": "King County Metro",
+      "vehicles": "https://s3.amazonaws.com/kcm-alerts-realtime-prod/vehiclepositions.pb",
+      "gtfs": "https://metro.kingcounty.gov/GTFS/google_transit.zip"
+    },
+    {
+      "id": "soundtransit",
+      "name": "Sound Transit",
+      "vehicles": "https://feeds.sound-transit.continuousgtfs.io/vehicle_positions.pb",
+      "gtfs": "https://www.soundtransit.org/GTFS-rail/40_gtfs.zip"
+    }
   ],
   "view": {
     "open": { "x": 0, "z": 600, "dist": 5200, "az": 20, "tilt": 30 },
     "openPhone": { "x": 0, "z": 600, "dist": 6800, "az": 20, "tilt": 32 }
   },
   "places": [
-    [
-      "Centre",
-      { "x": 0, "z": 0, "dist": 4500, "az": 20, "tilt": 36 }
-    ],
-    [
-      "Whole city",
-      { "x": 0, "z": 0, "dist": 37400, "az": 0, "tilt": 50 }
-    ]
+    ["Centre", { "x": 0, "z": 0, "dist": 4500, "az": 20, "tilt": 36 }],
+    ["Whole city", { "x": 0, "z": 0, "dist": 37400, "az": 0, "tilt": 50 }]
   ],
   "text": {
     "standing": "An independent experiment. Not affiliated with or endorsed by any data provider. Not for navigation, safety or travel decisions."

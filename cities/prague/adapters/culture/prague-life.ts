@@ -14,18 +14,112 @@ interface VenueDef {
 }
 
 export const PRAGUE_VENUES: VenueDef[] = [
-  { id: 'o2-arena', name: 'O2 arena', lat: 50.1048, lon: 14.4935, capacity: 18000, kind: 'Arena', url: 'https://www.o2arena.cz/' },
-  { id: 'letna', name: 'epet ARENA (Letná)', lat: 50.0998, lon: 14.4159, capacity: 18887, kind: 'Stadium', url: 'https://sparta.cz/' },
-  { id: 'eden', name: 'Fortuna Arena (Eden)', lat: 50.0675, lon: 14.4718, capacity: 19370, kind: 'Stadium', url: 'https://www.slavia.cz/' },
-  { id: 'dolicek', name: 'Ďolíček Stadium', lat: 50.0669, lon: 14.4543, capacity: 6300, kind: 'Stadium', url: 'https://www.bohemians.cz/' },
-  { id: 'juliska', name: 'Stadion Juliska', lat: 50.1112, lon: 14.3895, capacity: 8150, kind: 'Stadium', url: 'https://www.fkdukla.cz/' },
-  { id: 'narodni-divadlo', name: 'Národní divadlo', lat: 50.0811, lon: 14.4136, capacity: 986, kind: 'Theatre', url: 'https://www.narodni-divadlo.cz/' },
-  { id: 'rudolfinum', name: 'Rudolfinum', lat: 50.0900, lon: 14.4159, capacity: 1148, kind: 'Concert hall', url: 'https://www.rudolfinum.cz/' },
-  { id: 'obecni-dum', name: 'Obecní dům', lat: 50.0876, lon: 14.4281, capacity: 1200, kind: 'Concert hall', url: 'https://www.obecnidum.cz/' },
-  { id: 'statni-opera', name: 'Státní opera', lat: 50.0803, lon: 14.4328, capacity: 1014, kind: 'Opera', url: 'https://www.narodni-divadlo.cz/' },
-  { id: 'forum-karlin', name: 'Forum Karlín', lat: 50.0914, lon: 14.4472, capacity: 3000, kind: 'Concert hall', url: 'https://www.forumkarlin.cz/' },
-  { id: 'narodni-muzeum', name: 'Národní muzeum', lat: 50.0791, lon: 14.4307, kind: 'Museum', url: 'https://www.nm.cz/' },
-  { id: 'dox', name: 'DOX Centre for Contemporary Art', lat: 50.1069, lon: 14.4473, kind: 'Museum', url: 'https://www.dox.cz/' },
+  {
+    id: 'o2-arena',
+    name: 'O2 arena',
+    lat: 50.1048,
+    lon: 14.4935,
+    capacity: 18000,
+    kind: 'Arena',
+    url: 'https://www.o2arena.cz/',
+  },
+  {
+    id: 'letna',
+    name: 'epet ARENA (Letná)',
+    lat: 50.0998,
+    lon: 14.4159,
+    capacity: 18887,
+    kind: 'Stadium',
+    url: 'https://sparta.cz/',
+  },
+  {
+    id: 'eden',
+    name: 'Fortuna Arena (Eden)',
+    lat: 50.0675,
+    lon: 14.4718,
+    capacity: 19370,
+    kind: 'Stadium',
+    url: 'https://www.slavia.cz/',
+  },
+  {
+    id: 'dolicek',
+    name: 'Ďolíček Stadium',
+    lat: 50.0669,
+    lon: 14.4543,
+    capacity: 6300,
+    kind: 'Stadium',
+    url: 'https://www.bohemians.cz/',
+  },
+  {
+    id: 'juliska',
+    name: 'Stadion Juliska',
+    lat: 50.1112,
+    lon: 14.3895,
+    capacity: 8150,
+    kind: 'Stadium',
+    url: 'https://www.fkdukla.cz/',
+  },
+  {
+    id: 'narodni-divadlo',
+    name: 'Národní divadlo',
+    lat: 50.0811,
+    lon: 14.4136,
+    capacity: 986,
+    kind: 'Theatre',
+    url: 'https://www.narodni-divadlo.cz/',
+  },
+  {
+    id: 'rudolfinum',
+    name: 'Rudolfinum',
+    lat: 50.09,
+    lon: 14.4159,
+    capacity: 1148,
+    kind: 'Concert hall',
+    url: 'https://www.rudolfinum.cz/',
+  },
+  {
+    id: 'obecni-dum',
+    name: 'Obecní dům',
+    lat: 50.0876,
+    lon: 14.4281,
+    capacity: 1200,
+    kind: 'Concert hall',
+    url: 'https://www.obecnidum.cz/',
+  },
+  {
+    id: 'statni-opera',
+    name: 'Státní opera',
+    lat: 50.0803,
+    lon: 14.4328,
+    capacity: 1014,
+    kind: 'Opera',
+    url: 'https://www.narodni-divadlo.cz/',
+  },
+  {
+    id: 'forum-karlin',
+    name: 'Forum Karlín',
+    lat: 50.0914,
+    lon: 14.4472,
+    capacity: 3000,
+    kind: 'Concert hall',
+    url: 'https://www.forumkarlin.cz/',
+  },
+  {
+    id: 'narodni-muzeum',
+    name: 'Národní muzeum',
+    lat: 50.0791,
+    lon: 14.4307,
+    kind: 'Museum',
+    url: 'https://www.nm.cz/',
+  },
+  {
+    id: 'dox',
+    name: 'DOX Centre for Contemporary Art',
+    lat: 50.1069,
+    lon: 14.4473,
+    kind: 'Museum',
+    url: 'https://www.dox.cz/',
+  },
 ];
 
 const HOME_CLUBS: [RegExp, VenueDef][] = [
@@ -59,7 +153,8 @@ const venues = defineAdapter({
       try {
         const d = await ctx.json<any>(GARDENS_URL, { headers: { 'X-Access-Token': token }, timeoutMs: 15e3 });
         for (const f of d?.features ?? []) {
-          const p = f.properties, [lon, lat] = f.geometry?.coordinates ?? [];
+          const p = f.properties,
+            [lon, lat] = f.geometry?.coordinates ?? [];
           if (!p?.id || lat == null || lon == null || !inBounds(lat, lon)) continue;
           out.push({
             id: 'prague-venues:garden:' + p.id,
@@ -95,9 +190,12 @@ const sports = defineAdapter({
   staleAfterMs: 60 * 60e3,
   async poll(ctx) {
     const res = await Promise.allSettled(
-      LEAGUES.map((lg) => ctx.json<any>(`https://site.api.espn.com/apis/site/v2/sports/soccer/${lg}/scoreboard`, { timeoutMs: 15e3 }))
+      LEAGUES.map((lg) =>
+        ctx.json<any>(`https://site.api.espn.com/apis/site/v2/sports/soccer/${lg}/scoreboard`, { timeoutMs: 15e3 }),
+      ),
     );
-    const out: CityEvent[] = [], now = Date.now();
+    const out: CityEvent[] = [],
+      now = Date.now();
     for (const item of res) {
       if (item.status !== 'fulfilled') continue;
       for (const e of item.value?.events ?? []) {
@@ -112,7 +210,8 @@ const sports = defineAdapter({
         const venue = match[1];
         const start = ts(e.date);
         const st = comp?.status?.type;
-        const live = st?.state === 'in', post = st?.state === 'post';
+        const live = st?.state === 'in',
+          post = st?.state === 'post';
         const score = live || post ? `${home.score ?? 0}–${away.score ?? 0}` : undefined;
         out.push({
           id: 'prague-sports:' + e.id,
