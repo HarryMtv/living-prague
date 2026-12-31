@@ -1,4 +1,4 @@
-/** Merge the registry with a running server's measurements:  npm run registry
+/** Merge the registry with a running server's measurements:  pnpm run registry
  *  Writes the city's registry/_status.json (machine-readable) and its DATA_SOURCES.md. */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -68,7 +68,7 @@ const dur = (ms: number) =>
 const L: string[] = [
   '# Data sources',
   '',
-  `Generated ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC by \`npm run registry\` from the registry files${live ? ' and a running server' : ''}. Do not edit by hand; edit the registry.`,
+  `Generated ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC by \`pnpm run registry\` from the registry files${live ? ' and a running server' : ''}. Do not edit by hand; edit the registry.`,
   '',
   `**${rows.length} sources investigated.** ${c((r) => r.status === 'integrated')} integrated with no credentials, ${c((r) => r.status === 'needs-key')} integrated but waiting for a key, ${c((r) => r.status === 'baked')} baked into the city, ${c((r) => r.status === 'verified')} verified but not integrated, ${c((r) => r.status === 'restricted')} restricted by terms or access, ${c((r) => r.status === 'unavailable')} unavailable, ${c((r) => r.status === 'rejected')} rejected.${live ? ` At generation time ${c((r) => r.health?.state === 'ok')} adapters were healthy and ${c((r) => ['error', 'stale'].includes(r.health?.state ?? ''))} were failing.` : ''}`,
   '',

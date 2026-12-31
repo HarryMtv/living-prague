@@ -1,5 +1,5 @@
 /** Run adapters once (or a stream for a few seconds) and print what they produce.
- *    npm run probe -- <id-regex> [seconds] [--full]                                   */
+ *    pnpm run probe <id-regex> [seconds] [--full]                                     */
 import { Store } from './core/store.ts';
 import { Runner } from './core/runtime.ts';
 import { loadAdapters } from './core/load.ts';

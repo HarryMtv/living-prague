@@ -3,7 +3,7 @@
  * Opens key Prague landmarks & street viewpoints in headless Chromium, asserts 0 WebGL2/GLSL/CSP/Worker errors,
  * and saves screenshots to `/tmp/living-prague-verify/` (or `OUT_DIR`) for quick visual inspection.
  *
- * Usage: npm run verify:scene [http://localhost:8787]
+ * Usage: pnpm run verify:scene [http://localhost:8787]
  */
 import fs from 'node:fs';
 import os from 'node:os';

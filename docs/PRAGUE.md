@@ -134,11 +134,11 @@ Without `GOLEMIO_API_KEY`, the app still runs with all keyless feeds (3D city, a
 
 ### Useful Commands
 ```sh
-npm run dev                                        # Dev server with hot reload (http://localhost:5173)
-npm run build && npm start                         # Production build & server (http://localhost:8787)
-npm run typecheck                                  # TypeScript verification
-npm test                                           # Run Vitest suite (engine + Prague config & tiles)
-npm run probe -- '^(nextbike|pid-|weather-|air-quality|chmi-)' 30   # Live-test Prague adapters
+pnpm run dev                                       # Dev server with hot reload (http://localhost:5173)
+pnpm run build && pnpm start                       # Production build & server (http://localhost:8787)
+pnpm run typecheck                                 # TypeScript verification
+pnpm test                                          # Run Vitest suite (engine + Prague config & tiles)
+pnpm run probe '^(nextbike|pid-|weather-|air-quality|chmi-)' 30   # Live-test Prague adapters
 ```
 
 ---

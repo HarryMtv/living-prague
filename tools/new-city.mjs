@@ -1,5 +1,5 @@
-// Start a new city:  npm run new-city -- <id> "<Name>" <lat> <lon> [half-width in km, default 14]
-//   npm run new-city -- seattle "Seattle" 47.6062 -122.3321
+// Start a new city:  pnpm run new-city <id> "<Name>" <lat> <lon> [half-width in km, default 14]
+//   pnpm run new-city seattle "Seattle" 47.6062 -122.3321
 // Writes cities/<id>/city.json and bake.json. The nearest airport with scheduled flights and its runway ends are
 // looked up in OurAirports (public domain), the time zone at Open-Meteo and the OpenStreetMap extract in Geofabrik's
 // index; check them all.
@@ -16,7 +16,7 @@ const fail = (m) => {
   process.exit(1);
 };
 if (!id || !name || !Number.isFinite(lat) || !Number.isFinite(lon))
-  fail('usage: npm run new-city -- <id> "<Name>" <lat> <lon> [half-width km]');
+  fail('usage: pnpm run new-city <id> "<Name>" <lat> <lon> [half-width km]');
 if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) fail('the id is the folder name: lowercase letters, digits and hyphens');
 if (!(lat >= -85 && lat <= 85 && lon >= -180 && lon <= 180 && km >= 2 && km <= 60))
   fail('latitude, longitude or size out of range (size is 2 to 60 km)');
@@ -221,4 +221,6 @@ console.log(
   `cities/${id}/ written: ${bounds.south}..${bounds.north} N, ${bounds.west}..${bounds.east} E, time zone ${tz}`,
 );
 for (const n of note) console.log(' - ' + n);
-console.log(`next: CITY=${id} npm run bake, then CITY=${id} npm run dev. The guide is docs/NEW_CITY.md.`);
+console.log(
+  `next: pnpm run fmt, then CITY=${id} pnpm run bake, then CITY=${id} pnpm run dev. The guide is docs/NEW_CITY.md.`,
+);

@@ -4,7 +4,7 @@
 #   tools/get-city.sh path/to/city.tar       use a file you already have
 set -e
 cd "$(dirname "$0")/.."; . tools/city.sh
-[ -f "$CITY_DIR/tiles.env" ] || { echo "$CITY has no published tiles ($CITY_DIR/tiles.env is missing); build them with: npm run bake"; exit 1; }
+[ -f "$CITY_DIR/tiles.env" ] || { echo "$CITY has no published tiles ($CITY_DIR/tiles.env is missing); build them with: pnpm run bake"; exit 1; }
 . "$CITY_DIR/tiles.env"
 BASE=${CITY_URL:?"$CITY_DIR/tiles.env does not say where the tiles are published (CITY_URL)"}
 T=${1:-}; if [ -z "$T" ]; then mkdir -p release; T=release/$CITY_FILE; [ -s "$T" ] || { echo "downloading $BASE/$CITY_FILE"; curl -fL --retry 3 -o "$T.part" "$BASE/$CITY_FILE"; mv "$T.part" "$T"; }; fi

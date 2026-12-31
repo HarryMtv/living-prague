@@ -29,5 +29,5 @@ Keep the engine's startup cache intact (it makes normal restarts instant and pol
    node -e "const D = require('better-sqlite3'); const db = new D('data/living.db'); console.log(db.prepare('DELETE FROM kv WHERE k = ?').run('state:pid-stations').changes); db.close();"
    ```
    Replace `state:pid-stations` with `state:<adapter-id>` (or delete `LIKE 'state:%'` to force-refresh all slow adapters).
-2. **`npm run probe` bypasses `data/living.db`** — so `probe` can show the new output while the running server still serves stale cached entities from SQLite. Always check `/api/sources` or `/api/near` on `localhost:8787` if live UI doesn't reflect an adapter change.
+2. **`pnpm run probe` bypasses `data/living.db`** — so `probe` can show the new output while the running server still serves stale cached entities from SQLite. Always check `/api/sources` or `/api/near` on `localhost:8787` if live UI doesn't reflect an adapter change.
 3. **City isolation guard:** `data/living.db` stores `kv('city') = CITY.id`. Starting the server with a different `CITY` against the same `DATA_DIR` intentionally exits with an error so cities never mix history.

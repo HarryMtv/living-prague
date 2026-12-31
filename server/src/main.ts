@@ -178,7 +178,7 @@ const DIST = join(ROOT, 'dist'),
   const of = tilesCity();
   if (of && of !== CITY.id) {
     console.error(
-      `The tiles in ${tilesDir()} were baked for "${of}", and this is "${CITY.id}". Bake this city (npm run bake), or set TILES_DIR.`,
+      `The tiles in ${tilesDir()} were baked for "${of}", and this is "${CITY.id}". Bake this city (pnpm run bake), or set TILES_DIR.`,
     );
     process.exit(1);
   }
@@ -243,7 +243,7 @@ function file(req: IncomingMessage, res: ServerResponse, u: URL) {
   if (rel === '' || rel === 'index.html')
     return stat(join(DIST, 'index.html'))
       ? index(req, res)
-      : void res.writeHead(503, { 'content-type': 'text/plain' }).end('not built yet: npm run build');
+      : void res.writeHead(503, { 'content-type': 'text/plain' }).end('not built yet: pnpm run build');
   if (/^city\/past\/[^/]+\//.test(rel)) return past(res, rel);
   if (/^city\/tours\/(audio|img)\//.test(rel)) return tourMedia(res, rel);
   if (/^city\/wiki\//.test(rel)) return wiki(req, res, rel);

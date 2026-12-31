@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-30
-- **Files:** `web/src/live/crime.ts`, `web/src/live/crime-math.ts`, `web/src/ui/crimebar.ts`, `cities/prague/bake/crime.py`, `web/vite.config.ts`, `server/src/main.ts`
+- **Files:** `web/src/live/crime.ts`, `web/src/live/crime-math.ts`, `web/src/ui/crimebar.ts`, `cities/prague/bake/crime.py`, `vite.config.ts`, `server/src/main.ts`
 
 ## Context
 
@@ -31,5 +31,5 @@ The production tile tarball (`web/public/city/`) is an external 200 MB artifact,
 - **Baked data quirks:** `cellRadiusM` is the median nearest-neighbour spacing clamped to `[150, 350]` (Prague's 2,616 filtered cells land at 350 m). Population uses ZSJ polygons first (catchment share `min(1, π r² / area)`), then the 1 km grid fallback, then 0 outside municipal Prague. `trendPct` is the last 6 months vs the prior 6 (13-month CSV drops the first month) and is `null` when `< 12` months, `prev6 < 5` or `prev6 + last6 < 10`. `data.json` grows to ~148 KB raw with the embedded `water` runs.
 - **ČSÚ endpoint:** The ArcGIS host is `https://geodata.csu.gov.cz/server/rest/services/` (not `gis.csu.gov.cz`). Layers paginate with `resultOffset`/`exceededTransferLimit`. Use `--refresh-pop` to bypass `.geo/prague/crime_pop_cache.json`, or `--no-fetch` for an offline run (population becomes 0). `crime.py --water` (`cities/prague/bake/crime_water.json`) is optional; without it the heatmap omits river masking. `cities/prague/bake.sh` runs the crime step only when a local CSV exists (`CRIME_CSV` overrides the default `docs/kriminalita_praha_bunky_mesice.csv`).
 - **Localization:** All new UI strings live in `web/src/ui/i18n.ts`; `crimeClassLabel()` maps the 12 Czech offense class names to English in `EN` and leaves them as published in `CS`. Avoid reusing the existing homonym keys `Clear`, `Stop` and `Underground`.
-- **Prod HTML/bundle cache:** `server/src/main.ts` caches `dist/index.html` and the server keeps stats/brotli caches in memory; after `npm run build`, restart the prod server so the new hashed bundle is served.
+- **Prod HTML/bundle cache:** `server/src/main.ts` caches `dist/index.html` and the server keeps stats/brotli caches in memory; after `pnpm run build`, restart the prod server so the new hashed bundle is served.
 - **Mobile HUD:** `#crimebar` starts collapsed at `≤ 760 px` (`matchMedia('(max-width: 760px)')`), hides when `.drawer:not([hidden])` or `body.walking` is active, and hides in `.ambient`/`.bare`. It sits top-left below `.mast` to stay clear of all bottom-center bars.

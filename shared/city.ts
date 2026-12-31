@@ -121,7 +121,8 @@ function read(): City {
   const p = (globalThis as any).process,
     fs = p?.getBuiltinModule?.('node:fs'),
     url = p?.getBuiltinModule?.('node:url');
-  if (!fs || !url) throw new Error('The city file could not be read: this needs Node 20.19 or newer, or a Vite build.');
+  if (!fs || !url)
+    throw new Error('The city file could not be read: this needs Node 22.22.1 or newer, or a Vite build.');
   const id = cityId(),
     f = url.fileURLToPath(new URL(`../cities/${id}/city.json`, HERE));
   if (!fs.existsSync(f)) throw new Error(`No city "${id}": ${f} is missing. Set CITY to a folder under cities/.`);
