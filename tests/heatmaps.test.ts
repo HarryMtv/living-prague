@@ -253,6 +253,9 @@ describe('noise-math', () => {
     expect(noiseLevel(0.75)).toBe('loud');
     expect(noiseLevel(0.9)).toBe('very-loud');
     expect(noiseLevel(1)).toBe('very-loud');
+    expect(noiseLevel(-0.5)).toBe('quiet');
+    expect(noiseLevel(1.5)).toBe('very-loud');
+    expect(noiseLevel(Number.NaN)).toBe('quiet');
   });
 
   it('computes comfort from both bands or a single band and NaN when missing', () => {
@@ -1118,6 +1121,88 @@ describe('HeatmapManager', () => {
       if (origDesc) Object.defineProperty(g, 'localStorage', origDesc);
       else delete g.localStorage;
       resetLayers();
+    }
+  });
+
+  it('aborts in-flight fetch on dispose and ignores its resolution', async () => {
+    resetLayers();
+    const scene = new THREE.Scene();
+    let seenSignal: AbortSignal | undefined;
+    let release!: () => void;
+    const orig = globalThis.fetch;
+    globalThis.fetch = (async (_input: any, init?: RequestInit) => {
+      seenSignal = init?.signal ?? undefined;
+      await new Promise<void>((r) => (release = r));
+      return ok(NOISE);
+    }) as any;
+    const m = new HeatmapManager(scene, () => 0);
+    try {
+      layer('noise-heatmap').on = true;
+      const p = m.sync();
+      expect(seenSignal).toBeDefined();
+      expect(seenSignal?.aborted).toBe(false);
+      m.dispose();
+      expect(seenSignal?.aborted).toBe(true);
+      release();
+      await p;
+      expect(m.shown).toBe(false);
+      expect(m.active).toBeNull();
+      expect(m.noiseData).toBeNull();
+    } finally {
+      globalThis.fetch = orig;
+      resetLayers();
+    }
+  });
+
+  it('picks crime-heatmap over noise/price when livability is off and returns null pick for all-zero weights', async () => {
+    resetLayers();
+    const scene = new THREE.Scene();
+    const mf = mockFetch(async (url) => ok(url.includes('crime') ? CRIME : url.includes('noise') ? NOISE : PRICES));
+    const m = new HeatmapManager(scene, () => 0);
+    try {
+      layer('crime-heatmap').on = true;
+      layer('noise-heatmap').on = true;
+      layer('price-heatmap').on = true;
+      await m.sync();
+      expect(m.active).toBe('crime-heatmap');
+      expect(layer('noise-heatmap').on).toBe(false);
+      expect(layer('price-heatmap').on).toBe(false);
+      m.toggle('livability-heatmap', true);
+      await m.sync();
+      m.setLivabilityWeights({ safety: 0, quiet: 0, affordability: 0 });
+      expect(m.pick(-1200, -1300)).toBeNull();
+    } finally {
+      m.dispose();
+      resetLayers();
+      mf.restore();
+    }
+  });
+
+  // TODO(QA round 1, OPEN ISSUE #2): clicking/toggling an already-unavailable heatmap turns off the active heatmap.
+  it.skip('does not turn off the active heatmap when toggling an unavailable heatmap on', async () => {
+    resetLayers();
+    const scene = new THREE.Scene();
+    const mf = mockFetch(async (url) => (url.includes('noise') ? fail(404) : ok(CRIME)));
+    const m = new HeatmapManager(scene, () => 0);
+    try {
+      m.toggle('crime-heatmap', true);
+      await m.sync();
+      expect(m.active).toBe('crime-heatmap');
+      m.toggle('noise-heatmap', true);
+      await m.sync();
+      expect(m.isUnavailable('noise-heatmap')).toBe(true);
+      m.toggle('crime-heatmap', true);
+      await m.sync();
+      expect(m.active).toBe('crime-heatmap');
+      // toggling the already-unavailable noise layer should not disable active crime
+      m.toggle('noise-heatmap', true);
+      await m.sync();
+      expect(m.active).toBe('crime-heatmap');
+      expect(layer('crime-heatmap').on).toBe(true);
+    } finally {
+      m.dispose();
+      resetLayers();
+      mf.restore();
     }
   });
 });
