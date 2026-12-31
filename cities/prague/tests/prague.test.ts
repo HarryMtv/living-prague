@@ -16,6 +16,7 @@ import { radarTile, wmo } from '../adapters/env/weather.ts';
 import { RULES } from '../rules.ts';
 import { agoPhrase, cityTitle, getLang, searchHint, setLang, t as tr, uiLocale } from '../../../web/src/ui/i18n.ts';
 import { LAYERS, isLayerVisible, type Layer } from '../../../web/src/live/layers.ts';
+import { CITY } from '../../../shared/city.ts';
 
 describe('Prague config & assets', () => {
   it('uses metric units, Europe/Prague timezone and LKPR airport', () => {
@@ -337,6 +338,48 @@ describe('layer visibility (hiddenLayers)', () => {
 
   it('shows every layer when no hidden list is configured', () => {
     expect(LAYERS.every((l) => isLayerVisible(l, 0, new Set()))).toBe(true);
+  });
+});
+
+describe('Prague hidden layers', () => {
+  const ACTIVE = [
+    'rail',
+    'commuter',
+    'bus',
+    'air',
+    'sea',
+    'traffic',
+    'stations',
+    'transitalerts',
+    'buoys',
+    'sky',
+    'weatheralerts',
+    'clouds',
+    'radar',
+    'construction',
+    'bikes',
+    'ev',
+    'counters',
+    'sports',
+    'venues',
+    'crime-heatmap',
+    'wildlife',
+    'air-sensors',
+    'infra',
+  ];
+
+  it('lists 15 unique known ids and hides exactly the unsupported layers', () => {
+    const hidden = CITY.hiddenLayers ?? [];
+    expect(hidden).toHaveLength(15);
+    expect(new Set(hidden).size).toBe(hidden.length);
+    const ids = new Set(LAYERS.map((l) => l.id));
+    expect(hidden.filter((id) => !ids.has(id))).toEqual([]);
+    expect(hidden.filter((id) => ACTIVE.includes(id))).toEqual([]);
+    expect(
+      LAYERS.filter((l) => isLayerVisible(l, 0))
+        .map((l) => l.id)
+        .sort(),
+    ).toEqual([...ACTIVE].sort());
   });
 });
 
