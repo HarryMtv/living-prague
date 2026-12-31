@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { check, CITY } from '../shared/city.ts';
 
 // shared/units.ts reads the city's "units" once, when it loads; each style is loaded fresh with that setting.

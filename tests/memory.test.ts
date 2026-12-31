@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import v8 from 'node:v8';
 import vm from 'node:vm';
 import { Store } from '../server/src/core/store.ts';

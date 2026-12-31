@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { bearingAt, guide, offRoute, pointAt, snap, stepsAlong, track } from '../shared/route.ts';
 import { fromOsrm, osrm, parseLatLon, routeProvider, RouteError } from '../server/src/core/route.ts';
 

@@ -8,7 +8,7 @@ RUN corepack enable && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 pnpm install --frozen-
 # the place to build for: a folder under cities/
 ARG CITY=prague
 ENV CITY=$CITY
-COPY tsconfig.json ./
+COPY tsconfig.json vite.config.ts ./
 COPY shared shared
 COPY registry registry
 COPY cities cities

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vite-plus/test';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { ADAPTER_DIRS, loadAdapters, loadRegistry, REGISTRY_DIRS, ROOT, tilesCity, tilesDir } from '../server/src/core/load.ts';
@@ -57,7 +57,7 @@ describe('files', () => {
   });
   it('keeps a maker and a signup in a city folder, never in the engine', () => {
     const words = cities().flatMap((c) => [c.by?.name, c.by?.url, c.newsletter?.action]).filter(Boolean) as string[];
-    const bad = ['server/src', 'shared', 'web/src'].flatMap((d) => tsFiles(join(ROOT, d))).concat(join(ROOT, 'web/index.html'), join(ROOT, 'web/vite.config.ts')).filter((f) => { const s = readFileSync(f, 'utf8'); return words.some((w) => s.includes(w)) || /buttondown/i.test(s); }).map((f) => f.slice(ROOT.length));
+    const bad = ['server/src', 'shared', 'web/src'].flatMap((d) => tsFiles(join(ROOT, d))).concat(join(ROOT, 'web/index.html'), join(ROOT, 'vite.config.ts')).filter((f) => { const s = readFileSync(f, 'utf8'); return words.some((w) => s.includes(w)) || /buttondown/i.test(s); }).map((f) => f.slice(ROOT.length));
     expect(bad).toEqual([]);
   });
   it('refuses a signup or a credit it cannot use', () => {

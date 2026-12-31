@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 // A building's record is found by its place in its tile: "<tile key>:<index>" picks row <index> of the tile's "b" list.
 describe('building records', () => {

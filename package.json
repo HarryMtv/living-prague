@@ -9,13 +9,17 @@
     "node": "^22.22.1 || ^24.11.0 || >=26.0.0"
   },
   "scripts": {
-    "dev": "concurrently -k -n server,web \"tsx watch --clear-screen=false server/src/main.ts\" \"vite --config web/vite.config.ts\"",
+    "dev": "concurrently -k -n server,web \"tsx watch --clear-screen=false server/src/main.ts\" \"vp dev\"",
     "dev:server": "tsx watch --clear-screen=false server/src/main.ts",
-    "dev:web": "vite --config web/vite.config.ts",
-    "build": "pnpm run typecheck && vite build --config web/vite.config.ts",
+    "dev:web": "vp dev",
+    "build": "pnpm run typecheck && vp build",
     "start": "NODE_ENV=production tsx server/src/main.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run",
+    "test": "vp test run",
+    "lint": "vp lint",
+    "fmt": "vp fmt",
+    "fmt:check": "vp fmt --check",
+    "check": "vp check",
     "verify:scene": "node tools/dev/verify-scene.mjs",
     "fetch:landmarks": "tsx tools/fetch-landmarks.ts",
     "probe": "tsx server/src/probe.ts",
@@ -39,7 +43,6 @@
     "concurrently": "^9.2.5",
     "playwright": "^1.65.1",
     "typescript": "^7.0.2",
-    "vite": "^8.4.0",
-    "vitest": "^4.1.12"
+    "vite-plus": "^1.12.0"
   }
 }
