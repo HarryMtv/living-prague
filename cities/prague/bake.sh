@@ -30,4 +30,7 @@ npx tsx $P/years.ts "$OUT"
 "$PY" $P/overlays.py "$G" "$OUT"
 # historic plans (1791-1944) and aerial orthophotos (1938-2025) from IPR Praha
 "$PY" $P/pastmaps.py "$G" "$OUT"
+# safety heatmap (Policie ČR monthly grid + ČSÚ SLDB 2021 population): only when a local CSV is supplied
+CSV=${CRIME_CSV:-$ROOT/docs/kriminalita_praha_bunky_mesice.csv}
+if [ -s "$CSV" ]; then python3 "$P/crime.py" --csv "$CSV" --out "$C/static/city/crime/data.json"; fi
 echo "$CITY baked with IPR Praha 3D buildings into $OUT"

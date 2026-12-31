@@ -19,14 +19,16 @@ import { recordOf, type BuildingRecord, type RecordsMeta } from '../live/records
 import type { PastMaps } from '../live/pastmaps.ts';
 import type { Future } from '../live/future.ts';
 import type { Tours } from '../live/tours.ts';
-import { aboutFormNote, aboutGettingAround, aboutLead, aboutStandingNote, agoPhrase, buildingCoreNote, buildingRestNote, cityTitle, getLang, onLang, searchHint, setLang, t as tr, uiLocale, welcomeLead } from './i18n.ts';
+import type { CrimeHeatmap } from '../live/crime.ts';
+import { cellMetrics, cellPercentile, crimePeriod, crimeTrend } from '../live/crime-math.ts';
+import { aboutFormNote, aboutGettingAround, aboutLead, aboutStandingNote, agoPhrase, buildingCoreNote, buildingRestNote, cityTitle, crimeClassLabel, getLang, onLang, searchHint, setLang, t as tr, uiLocale, welcomeLead } from './i18n.ts';
 const TEXT = CITY.text ?? {};
 /** The signup belongs to the city's own address: a copy published somewhere else does not show it. */
 const AT_HOME = (() => { if (!CITY.home) return true; try { return [new URL(CITY.home).hostname, 'localhost', '127.0.0.1'].includes(location.hostname); } catch { return false; } })();
 
 const I = { search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.500 4.500', layers: 'M12 4l8 4.500-8 4.500-8-4.500zM4 13l8 4.500 8-4.500', places: 'M12 21c-4-5-6-8-6-11a6 6 0 1 1 12 0c0 3-2 6-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4', camera: 'M3 8a2 2 0 0 1 2-2h3l1.5-2h5L16 6h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z', film: 'M4 6h16v12H4zM8 6v12M16 6v12M4 12h16', pulse: 'M3 12h4l3-7 4 14 3-7h4', x: 'M6 6l12 12M18 6L6 18', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', follow: 'M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 3v4M12 17v4M3 12h4M17 12h4', feed: 'M4 6h16M4 12h16M4 18h10', moon: 'M19 14a8 8 0 1 1-9-9 6.500 6.500 0 0 0 9 9z', bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.500 2h-15zM10 20.500h4', info: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 11v5M12 8v.1', cog: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5' };
 export interface Poi { n: string; k: string; x: number; z: number; w: number }
-type Sel = { t: 'entity'; id: string } | { t: 'event'; id: string } | { t: 'building'; id?: string; name: string; x: number; z: number; top: number; base: number; rec?: BuildingRecord; recMeta?: RecordsMeta; /** said above the name in place of the neighbourhood */ kick?: string; /** where this shape comes from, when it is not the city's own model */ prov?: string } | { t: 'place'; name: string; kind: string; x: number; z: number; /** a tour stop's telling: text, the way on, picture (address, description, credit), a page to read, whose it is */ text?: string; next?: string | null; img?: [string, string, string] | null; more?: string | null; credit?: string; /** the last stop of a tour */ end?: boolean } | { t: 'obs'; id: string };
+type Sel = { t: 'entity'; id: string } | { t: 'event'; id: string } | { t: 'building'; id?: string; name: string; x: number; z: number; top: number; base: number; rec?: BuildingRecord; recMeta?: RecordsMeta; /** said above the name in place of the neighbourhood */ kick?: string; /** where this shape comes from, when it is not the city's own model */ prov?: string } | { t: 'place'; name: string; kind: string; x: number; z: number; /** a tour stop's telling: text, the way on, picture (address, description, credit), a page to read, whose it is */ text?: string; next?: string | null; img?: [string, string, string] | null; more?: string | null; credit?: string; /** the last stop of a tour */ end?: boolean } | { t: 'obs'; id: string } | { t: 'crime'; cellIdx: number; x: number; z: number };
 const BASIS: Record<string, string> = { observed: 'Observed', estimated: 'Estimated', scheduled: 'Scheduled, not confirmed', historical: 'Historical record', simulated: 'Simulated' };
 const STAT: Record<string, string> = { IN_TRANSIT_TO: 'Next stop', STOPPED_AT: 'Stopped at', INCOMING_AT: 'Arriving at' };
 const OCC: Record<string, string> = { EMPTY: 'empty', MANY_SEATS_AVAILABLE: 'many seats', FEW_SEATS_AVAILABLE: 'few seats', STANDING_ROOM_ONLY: 'standing room', CRUSHED_STANDING_ROOM_ONLY: 'packed', FULL: 'full', NOT_ACCEPTING_PASSENGERS: 'not boarding' };
@@ -35,7 +37,7 @@ const get = (k: string, d: any) => { try { return JSON.parse(localStorage.getIte
 
 export class App {
   root = document.getElementById('ui')!; sel: Sel | null = null; private panel = h('aside', { class: 'panel', hidden: true, 'aria-label': tr('Details') }); private drawer = h('section', { class: 'drawer', hidden: true }); private open = ''; private feedEl = h('ol', { class: 'feed' }); private titleEl = h('h1', {}, cityTitle()); private feedTitleEl = h('span', {}, tr('City activity')); private langBtn!: HTMLButtonElement; private clockEl = h('span', { class: 'clock' }); private dateEl = h('span', { class: 'date' }); private wxEl = h('span', { class: 'wx' }); private status = h('button', { class: 'status', title: tr('Data sources'), onclick: () => this.toggle('sources') }); private bar = h('div', { class: 'tbar' }); private camHint = h('div', { id: 'camhint', hidden: true, role: 'status' }); private toast = h('div', { class: 'toast', role: 'status' }); poi: Poi[] = []; streets: [string, number, number][] = []; hoods: { n: string; x: number; y: number; a: number; r: [number, number][] }[] = []; ambient = false; private feedOpen: boolean = get('feed', innerWidth > 760 && innerHeight > 520); private panelT = 0; private lastPanel = ''; notify: boolean = get('notify', false); hood: string | null = null;
-  constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours; walk?: { nav: Nav; bar: NavBar } }) {
+  constructor(private en: Engine, private live: Live, private fleet: Fleet, private world: World, private clock: Clock, private hooks: { radar: () => void; drawHood: (r: [number, number][] | null) => void; plain: (on: boolean) => void; overlays?: () => void; past?: PastMaps; future?: Future; tours?: Tours; crime?: CrimeHeatmap; walk?: { nav: Nav; bar: NavBar } }) {
     this.opts = new DisplayOptions(en, this.panel);
     en.rig.fpsFov = Number(get('fpsFov', 56)) || 56;
     en.rig.fpsSpeed = Number(get('fpsSpeed', 1)) || 1;
@@ -95,14 +97,14 @@ export class App {
   renderFeed() { if (this.feedEl.hidden) return; const items = this.feedItems(), now = this.clock.now(), key = items.map((i) => i.id + i.text).join('|') + this.hood; if (key !== this.feedKey) { const had = new Set([...this.feedEl.children].map((c) => (c as any).k)); this.feedKey = key; this.feedEl.replaceChildren(...items.map((i) => { const li = h('li', { class: i.c + (had.size && !had.has(i.id) ? ' new' : '') }, h('button', { onclick: i.act }, h('time', {}, ago(now - i.t)), h('span', {}, i.text, i.sub ? h('em', {}, i.sub) : null))); (li as any).k = i.id; (li as any).ts = i.t; return li; })); if (!items.length) this.feedEl.append(h('li', { class: 'quiet' }, tr('Nothing notable right now.'))); } else for (const li of this.feedEl.children) { const tm = li.querySelector('time'); if (tm) tm.textContent = ago(now - (li as any).ts); } }
   // ------------------------------------------------------------ selection
   select(s: Sel | null, fly = false) {
-    this.sel = s; this.fleet.selected = s?.t === 'entity' ? s.id : null; this.world.selected = s && (s.t === 'entity' || s.t === 'event') ? s.id : null; this.world.invalidate(); this.lastPanel = ''; if (!s) { this.panel.hidden = true; if (this.en.rig.follow) this.en.rig.follow = null; return; } const p = this.where(s); if (fly && p) { const d = this.en.rig.goal.dist; this.en.rig.flyTo({ x: p[0], z: p[1], dist: Math.min(d, s.t === 'entity' && MOVING.has((this.live.entities.get(s.id)?.kind ?? 'other') as any) ? 1800 : 2600) }); if (s.t === 'entity' && this.fleet.tracks.has(s.id)) setTimeout(() => this.follow(), 60); } this.refreshPanel(true);
+    this.sel = s; this.fleet.selected = s?.t === 'entity' ? s.id : null; this.world.selected = s && (s.t === 'entity' || s.t === 'event') ? s.id : null; this.hooks.crime?.highlight(s?.t === 'crime' ? s.cellIdx : null); this.world.invalidate(); this.lastPanel = ''; if (!s) { this.panel.hidden = true; if (this.en.rig.follow) this.en.rig.follow = null; return; } const p = this.where(s); if (fly && p) { const d = this.en.rig.goal.dist; this.en.rig.flyTo({ x: p[0], z: p[1], dist: Math.min(d, s.t === 'entity' && MOVING.has((this.live.entities.get(s.id)?.kind ?? 'other') as any) ? 1800 : 2600) }); if (s.t === 'entity' && this.fleet.tracks.has(s.id)) setTimeout(() => this.follow(), 60); } this.refreshPanel(true);
   }
   private where(s: Sel): [number, number] | null { if (s.t === 'entity') { const t = this.fleet.tracks.get(s.id); if (t) return [t.x, t.z]; const e = this.live.entities.get(s.id); return e ? [toX(e.lon), toZ(e.lat)] : null; } if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) return null; const v = e.props.venue ? this.world.venues.get(String(e.props.venue)) : null; return e.lat != null ? [toX(e.lon!), toZ(e.lat)] : v ? [toX(v.lon), toZ(v.lat)] : null; } if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); return o?.lat != null ? [toX(o.lon!), toZ(o.lat)] : null; } return [s.x, s.z]; }
   /** A way to walk to what is selected, when it stays put. */
   private walkTo(s: Sel): HTMLElement | null {
     const bar = this.hooks.walk?.bar; if (!bar) return null; let name = '';
     if (s.t === 'entity') { const e = this.live.entities.get(s.id); if (!e || MOVING.has(e.kind as any)) return null; name = e.label; }
-    else if (s.t === 'event') name = this.live.events.get(s.id)?.title ?? ''; else if (s.t === 'obs') return null; else name = s.name;
+    else if (s.t === 'event') name = this.live.events.get(s.id)?.title ?? ''; else if (s.t === 'obs' || s.t === 'crime') return null; else name = s.name;
     const p = this.where(s), b = p ? bar.button(p[0], p[1], name || tr('Destination ahead')) : null; return b ? h('div', { class: 'acts walkto' }, b) : null;
   }
   // ---- ride along: the camera sits low behind a vehicle and turns as it turns, until the visitor takes the camera back
@@ -121,10 +123,10 @@ export class App {
     this.refreshPanel(true);
   }
   follow() { if (this.sel?.t !== 'entity') return; const id = this.sel.id; this.en.rig.startFollow(() => this.fleet.pos(id)); if (this.en.rig.goal.dist > 5200) this.en.rig.goal.dist = 1900; this.refreshPanel(true); }
-  tick(now: number) { if (now - this.panelT > 900) { this.panelT = now; this.refreshPanel(false); } if (this.en.rig.navMode !== 'orbit') { const alt = this.camHint.querySelector('.calt'); if (alt) alt.textContent = `${Math.round(this.en.rig.altitude)} m`; } if (this.ambient && now > this.cineHold && now > this.cineNext) this.cinematic(now); }
+  tick(now: number) { if (this.sel?.t !== 'crime' && now - this.panelT > 900) { this.panelT = now; this.refreshPanel(false); } if (this.en.rig.navMode !== 'orbit') { const alt = this.camHint.querySelector('.calt'); if (alt) alt.textContent = `${Math.round(this.en.rig.altitude)} m`; } if (this.ambient && now > this.cineHold && now > this.cineNext) this.cinematic(now); }
   private row(k: string, v: any) { return v == null || v === '' ? null : h('div', { class: 'row' }, h('dt', {}, k), h('dd', {}, v)); }
   private refreshPanel(force: boolean) {
-    const s = this.sel; if (!s) return; let body: (Node | null)[] = []; if (s.t === 'entity') { const e = this.live.entities.get(s.id) ?? this.fleet.tracks.get(s.id)?.e; if (!e) { this.panel.replaceChildren(this.xbtn(), h('p', { class: 'gone' }, tr('No longer reporting.'))); return; } body = this.entity(e); } else if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) { this.select(null); return; } body = this.event(e); } else if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); if (!o) { this.select(null); return; } body = this.obs(o); } else body = this.place(s);
+    const s = this.sel; if (!s) return; let body: (Node | null)[] = []; if (s.t === 'entity') { const e = this.live.entities.get(s.id) ?? this.fleet.tracks.get(s.id)?.e; if (!e) { this.panel.replaceChildren(this.xbtn(), h('p', { class: 'gone' }, tr('No longer reporting.'))); return; } body = this.entity(e); } else if (s.t === 'event') { const e = this.live.events.get(s.id); if (!e) { this.select(null); return; } body = this.event(e); } else if (s.t === 'obs') { const o = this.live.obs.get(s.id) ?? this.clock.pastObs.find((x) => x.id === s.id); if (!o) { this.select(null); return; } body = this.obs(o); } else if (s.t === 'crime') { const b = this.crimeCard(s); if (!b) { this.select(null); return; } body = b; } else body = this.place(s);
     const keep = this.panel.querySelector('.async'); const key = body.map((b) => b?.textContent ?? '').join('¦') + (this.en.rig.follow ? 1 : 0); if (!force && key === this.lastPanel) return; this.lastPanel = key; this.panel.hidden = false; const y = this.panel.scrollTop; this.panel.replaceChildren(this.xbtn(), ...(body.filter(Boolean) as Node[])); { const w = this.walkTo(s); if (w) this.panel.append(w); } if (keep && !force) this.panel.append(keep); else if (s.t === 'entity' || s.t === 'event' || s.t === 'place' || s.t === 'building') this.extra(s); this.panel.scrollTop = force ? 0 : y;
     if (s.t === 'building') this.opts.offer(s.id, () => this.sel === s);
   }
@@ -205,7 +207,7 @@ export class App {
     } catch { /* the card stands without it */ }
   }
   private async extra(s: Sel) {
-    const p = this.where(s); if (!p || s.t === 'obs') return; const box = h('div', { class: 'async' }); this.panel.append(box);
+    const p = this.where(s); if (!p || s.t === 'obs' || s.t === 'crime') return; const box = h('div', { class: 'async' }); this.panel.append(box);
     if (s.t === 'building' && s.id && !s.rec) void recordOf(s.id).then((r) => { if (r && this.sel === s) { s.rec = r.rec; s.recMeta = r.meta; this.refreshPanel(false); if (r.rec.wk) void this.wiki(r.rec.wk, box, () => this.sel === s); } }); const e = s.t === 'entity' ? this.live.entities.get(s.id) : null;
     if (e?.kind === 'station' && e.props.stopId) { const draw = async () => { if (!box.isConnected) return; try { const r = await fetch('/api/predictions?stop=' + encodeURIComponent(String(e.props.stopId))); if (r.ok) { const l = (await r.json()) as any[]; box.replaceChildren(h('h3', {}, tr('Departures')), ...(l.length ? l.slice(0, 9).map((x) => h('div', { class: 'dep' }, h('i', { style: `--c:${/^#[0-9a-f]{3,8}$/i.test(x.color ?? '') ? x.color : '#888'}` }), h('span', {}, x.headsign ?? x.route), h('b', { class: x.basis === 'scheduled' ? 'sch' : '', title: tr(x.basis === 'scheduled' ? 'Timetable only' : 'Predicted') }, x.status ? h('em', {}, x.status) : null, x.minutes == null ? '' : x.minutes <= 0 ? tr('now') : x.minutes < 60 ? `${x.minutes} min` : fTime(x.t ?? Date.now() + x.minutes * 60000)))) : [h('p', { class: 'quiet' }, tr('No departures predicted.'))])); } } catch { /* shown on next refresh */ } setTimeout(draw, 30000); }; void draw(); return; }
     if (e && MOVING.has(e.kind)) return; const vk = e?.kind === 'venue' ? String(e.props.venue) : null, now = this.clock.now(), evs = [...this.live.events.values()].filter((x) => (vk ? x.props.venue === vk : false)).sort((a, b) => (a.start ?? a.t) - (b.start ?? b.t)).slice(0, 8); if (evs.length) box.append(h('h3', {}, tr('On here')), ...evs.map((x) => h('button', { class: 'near', onclick: () => this.select({ t: 'event', id: x.id }) }, h('span', {}, x.title), h('em', {}, x.start ? (x.props.allDay ? fDay(x.start) : fWhen(x.start, now)) : ''))));
@@ -265,8 +267,60 @@ export class App {
     );
   }
   private renderLayers() { const cs = getLang() === 'cs', gs = [...new Set(LAYERS.map((l) => l.group))]; const cnt = new Map<string, number>(); for (const e of this.live.entities.values()) { const l = layerOfEntity(e); if (l) cnt.set(l.id, (cnt.get(l.id) ?? 0) + 1); } for (const e of this.live.events.values()) { const l = layerOfEvent(e); if (l) cnt.set(l.id, (cnt.get(l.id) ?? 0) + 1); }
-    this.drawer.replaceChildren(h('div', { class: 'dh' }, h('h2', {}, tr('Layers')), h('button', { onclick: () => { const any = LAYERS.some((l) => l.on); for (const l of LAYERS) l.on = !any; this.layerChange(); this.renderLayers(); } }, LAYERS.some((l) => l.on) ? (cs ? 'Vypnout vše' : 'Clear') : tr('All'))), ...gs.map((g) => h('fieldset', {}, h('legend', {}, tr(g)), ...LAYERS.filter((l) => l.group === g).map((l) => { const c = cnt.get(l.id) ?? 0, dis = !c && !l.overlay && !['traffic', 'clouds', 'radar'].includes(l.id); return h('label', { class: 'ly' + (dis ? ' none' : '') }, h('input', { type: 'checkbox', checked: l.on, onchange: (e: Event) => { l.on = (e.target as HTMLInputElement).checked; this.layerChange(); } }), l.overlay ? h('i', { class: 'sw', style: `--c:${l.color}` }) : svg(iconPath(l.icon), 17), h('span', {}, tr(l.name), l.note ? h('em', {}, tr(l.note)) : null), h('b', {}, c ? c.toLocaleString(uiLocale()) : '')); }))), h('fieldset', {}, h('legend', {}, tr('View')), this.sw(cs ? 'Podzemí' : 'Underground', !!this.fleet.xray, (v) => this.underground(v)), this.sw(tr('Names'), this.labelsOn(), (v) => this.setLabels(v)), this.sw(tr('Trails'), this.fleet.trails, (v) => (this.fleet.trails = v)), this.sw(tr('Plain model'), !!get('plain', false), (v) => { put('plain', v); this.hooks.plain(v); }))); }
-  labelsOn: () => boolean = () => true; setLabels: (v: boolean) => void = () => {}; private layerChange() { saveLayers(); this.world.invalidate(); this.hooks.radar(); this.hooks.overlays?.(); this.renderFeed(); }
+    this.drawer.replaceChildren(h('div', { class: 'dh' }, h('h2', {}, tr('Layers')), h('button', { onclick: () => { const any = LAYERS.some((l) => l.on); for (const l of LAYERS) l.on = !any; this.layerChange(); this.renderLayers(); } }, LAYERS.some((l) => l.on) ? (cs ? 'Vypnout vše' : 'Clear') : tr('All'))), ...gs.map((g) => h('fieldset', {}, h('legend', {}, tr(g)), ...LAYERS.filter((l) => l.group === g).map((l) => { const c = cnt.get(l.id) ?? 0, avail = l.id === 'crime-heatmap' && !this.hooks.crime?.unavailable, dis = !c && !l.overlay && !['traffic', 'clouds', 'radar'].includes(l.id) && !avail; return h('label', { class: 'ly' + (dis ? ' none' : ''), 'data-layer': l.id }, h('input', { type: 'checkbox', checked: l.on, onchange: (e: Event) => { l.on = (e.target as HTMLInputElement).checked; this.layerChange(); } }), l.overlay ? h('i', { class: 'sw', style: `--c:${l.color}` }) : svg(iconPath(l.icon), 17), h('span', {}, tr(l.name), l.note ? h('em', {}, tr(l.note)) : null), h('b', {}, c ? c.toLocaleString(uiLocale()) : '')); }))), h('fieldset', {}, h('legend', {}, tr('View')), this.sw(cs ? 'Podzemí' : 'Underground', !!this.fleet.xray, (v) => this.underground(v)), this.sw(tr('Names'), this.labelsOn(), (v) => this.setLabels(v)), this.sw(tr('Trails'), this.fleet.trails, (v) => (this.fleet.trails = v)), this.sw(tr('Plain model'), !!get('plain', false), (v) => { put('plain', v); this.hooks.plain(v); }))); }
+  labelsOn: () => boolean = () => true; setLabels: (v: boolean) => void = () => {}; private layerChange() { saveLayers(); this.world.invalidate(); this.hooks.radar(); this.hooks.overlays?.(); void this.hooks.crime?.sync(); this.renderFeed(); }
+  /** Called by the crime layer whenever its state, metric or filter mask changes: refresh or close the open cell card. */
+  onCrimeChange() {
+    const c = this.hooks.crime;
+    if (this.open === 'layers') {
+      const row = this.drawer.querySelector('label.ly[data-layer="crime-heatmap"]') as HTMLElement | null;
+      const cb = row?.querySelector('input') as HTMLInputElement | null | undefined;
+      const shouldDim = !!c?.unavailable;
+      if (row && cb && (cb.checked !== layer('crime-heatmap').on || row.classList.contains('none') !== shouldDim)) this.renderLayers();
+    }
+    if (this.sel?.t !== 'crime') return;
+    if (!c || !c.shown || !c.data || !c.data.cells[this.sel.cellIdx]) { this.select(null); return; }
+    this.lastPanel = ''; this.refreshPanel(true);
+  }
+  /** Side card for one clicked crime grid cell: percentile, trend, population, counts & breakdown bars. */
+  private crimeCard(s: Extract<Sel, { t: 'crime' }>): (Node | null)[] | null {
+    const c = this.hooks.crime, data = c?.data;
+    if (!c || !data || !c.shown) return null;
+    const cell = data.cells[s.cellIdx]; if (!cell) return null;
+    const [x, z, total, pop, trendPct] = cell;
+    const m = cellMetrics(data, cell, c.mask, c.metric);
+    const pct = cellPercentile(data, s.cellIdx, c.mask, c.metric);
+    const num = (v: number, d = 0) => v.toLocaleString(uiLocale(), { maximumFractionDigits: d });
+    const hood = this.hoodAt(x, z);
+    const trn = crimeTrend(trendPct);
+    const trend = trn ? h('span', { class: 'crime-trend ' + trn.cls, title: tr('6-month trend') }, trn.text) : null;
+    const rows: (Node | null)[] = [
+      this.row(tr('Percentile'), `${Math.round(pct)}%`),
+      this.row(tr('Residents (est.)'), pop > 0 ? `≈ ${num(pop)}` : tr('Uninhabited or outside city')),
+      pop > 0 ? this.row(tr('Harm Index per 1,000'), num(m.perCapita, 1)) : null,
+      this.row(tr('All incidents'), num(total)),
+      this.row(tr('In selection'), num(m.raw)),
+      this.row(tr('Harm Index'), num(m.harm, 1)),
+    ];
+    const counts = data.classes.map((name, i) => ({ name, i, n: cell[5 + i] ?? 0 })).filter((q) => c.mask[q.i] && q.n > 0).sort((a, b) => b.n - a.n);
+    const max = counts.reduce((mx, q) => Math.max(mx, q.n), 0) || 1;
+    const bars = counts.length
+      ? h('div', { class: 'crime-bars' }, ...counts.map((q) => h('div', { class: 'crime-bar' },
+        h('div', { class: 'crime-bar-top' }, h('span', {}, crimeClassLabel(q.name)), h('b', {}, num(q.n))),
+        h('i', {}, h('em', { style: `width:${Math.max(3, Math.round((q.n / max) * 100))}%` })))))
+      : h('p', { class: 'quiet' }, tr('No incidents in this selection.'));
+    const period = crimePeriod(data.period);
+    const source = data.source || tr('Reported incidents');
+    return [
+      h('p', { class: 'kick' }, hood ?? tr('Crime cell')),
+      h('h2', {}, tr('Crime & safety overview'), trend),
+      h('dl', {}, ...(rows.filter(Boolean) as Node[])),
+      h('h3', { class: 'part' }, tr('By offense')),
+      bars,
+      h('p', { class: 'prov soft' }, `${source}${period ? `, ${period}` : ''} · ${data.popSource}`),
+      h('p', { class: 'note' }, tr('Statistical overview of reported incidents, not live safety guidance.')),
+    ];
+  }
   private sw(name: string, v: boolean, fn: (v: boolean) => void) { return h('label', { class: 'ly' }, h('input', { type: 'checkbox', checked: v, onchange: (e: Event) => fn((e.target as HTMLInputElement).checked) }), h('i'), h('span', {}, name), h('b')); }
   private renderSearch() {
     const cs = getLang() === 'cs', inp = h('input', { type: 'search', placeholder: tr('A place, route, flight, vessel or event'), 'aria-label': tr('Search'), autocomplete: 'off', spellcheck: false }), out = h('ul', { class: 'res' }); let first: (() => void) | null = null; const run = () => {

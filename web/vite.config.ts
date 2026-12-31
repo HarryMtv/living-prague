@@ -28,17 +28,38 @@ const city: Plugin = {
     // the baked tiles, kept gzipped on disk (past/, tours/ and wiki/ are relayed by the backend server)
     s.middlewares.use('/city', (req, res, next) => {
       if (/^\/(past|tours|wiki)\//.test(req.url ?? '') && !/^\/(past\/maps|tours\/tours)\.json(\?|$)/.test(req.url ?? '')) return next();
-      const p = join(tiles, (req.url ?? '').split('?')[0]);
-      const z = p + '.gz';
-      if (existsSync(z)) { res.setHeader('content-encoding', 'gzip'); res.setHeader('content-type', p.endsWith('.json') ? 'application/json' : 'application/octet-stream'); createReadStream(z).pipe(res); }
-      else if (existsSync(p) && p.includes('.')) { res.setHeader('content-type', p.endsWith('.json') ? 'application/json' : 'application/octet-stream'); createReadStream(p).pipe(res); }
-      else { res.statusCode = 404; res.end(); }
+      let raw = ''; try { raw = decodeURIComponent((req.url ?? '').split('?')[0]); } catch { res.statusCode = 400; res.end(); return; }
+      if (raw.split(/[/\\]/).includes('..')) { res.statusCode = 404; res.end(); return; }
+      const rel = normalize(raw).replace(/^[/\\]+/, '');
+      // local overrides in web/public/city (or TILES_DIR) win; tracked static city assets come next
+      const serve = (p: string) => {
+        const z = p + '.gz';
+        let file = '', gz = false;
+        try {
+          if (existsSync(z) && statSync(z).isFile()) { file = z; gz = true; }
+          else if (existsSync(p) && statSync(p).isFile()) file = p;
+        } catch { return false; }
+        if (!file) return false;
+        if (gz) res.setHeader('content-encoding', 'gzip');
+        res.setHeader('content-type', p.endsWith('.json') ? 'application/json' : 'application/octet-stream');
+        const stream = createReadStream(file);
+        stream.on('error', () => { if (!res.headersSent) res.statusCode = 404; res.end(); });
+        stream.pipe(res);
+        return true;
+      };
+      for (const root of [tiles, join(cityStatic, 'city')]) {
+        const p = normalize(join(root, rel));
+        if (!rel || !p.startsWith(root)) continue;
+        if (serve(p)) return;
+      }
+      res.statusCode = 404; res.end();
     });
     // the city's own pictures and film
     s.middlewares.use((req, res, next) => {
       const rel = normalize(decodeURIComponent((req.url ?? '').split('?')[0])).replace(/^([/\\])+/, ''), p = join(cityStatic, rel);
       if (!rel || rel.includes('..') || !p.startsWith(cityStatic) || !existsSync(p) || !statSync(p).isFile()) return next();
-      const ext = /\.[a-z0-9]+$/i.exec(p)?.[0].toLowerCase() ?? ''; res.setHeader('content-type', MIME[ext] ?? 'application/octet-stream'); createReadStream(p).pipe(res);
+      const ext = /\.[a-z0-9]+$/i.exec(p)?.[0].toLowerCase() ?? ''; res.setHeader('content-type', MIME[ext] ?? 'application/octet-stream');
+      const stream = createReadStream(p); stream.on('error', () => { if (!res.headersSent) res.statusCode = 404; res.end(); }); stream.pipe(res);
     });
   },
   closeBundle() { if (existsSync(cityStatic)) cpSync(cityStatic, out, { recursive: true }); },

@@ -73,3 +73,48 @@ body:has(#navbar:not([hidden])) .tbar,body:has(#navbar:not([hidden])) #tourbar{d
 #camhint button.pri{background:var(--acc,#e9c98c);color:#14171c;border-color:transparent}
 body.ambient #camhint,body.bare #camhint{opacity:0;pointer-events:none}
 @media(max-width:760px){#camhint span{display:none}#camhint{bottom:12px;gap:7px;padding:6px 10px}}
+/* safety heatmap filter bar (top-left under .mast) and cell card */
+#crimebar{position:absolute;left:24px;top:124px;z-index:4;width:min(298px,calc(100vw - 48px));max-width:100%;padding:10px 12px;border-radius:12px;background:var(--bg);color:var(--ink);font-size:12.5px;box-shadow:0 8px 24px #0006;overflow-wrap:anywhere}
+#crimebar .crime-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#crimebar .crime-toggle{display:flex;align-items:center;gap:7px;font-weight:600;font-size:12.5px;color:var(--ink);min-width:0}
+#crimebar .crime-toggle svg{color:var(--acc);flex:none}
+#crimebar .crime-toggle span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#crimebar .crime-close{width:24px;height:24px;display:grid;place-items:center;border-radius:6px;color:var(--faint);flex:none}
+#crimebar .crime-close:hover{color:var(--ink)}
+#crimebar.collapsed{width:auto;max-width:min(240px,calc(100vw - 24px));padding:7px 9px}
+#crimebar.collapsed .crime-body{display:none}
+#crimebar .crime-body{margin-top:9px;display:grid;gap:8px}
+#crimebar .crime-pills{display:flex;flex-wrap:wrap;gap:4px}
+#crimebar .crime-pills button{padding:4px 8px;border-radius:7px;background:#f2eee512;color:#f2eee5d0;font-size:11.5px;line-height:1.25;max-width:100%;text-align:left}
+#crimebar .crime-pills button:hover{background:#f2eee522}
+#crimebar .crime-pills button.on{background:var(--acc);color:#1b1712}
+#crimebar .crime-catbtn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:4px 8px;border-radius:7px;background:#f2eee512;color:#f2eee5d0;font-size:12px}
+#crimebar .crime-catbtn:hover{background:#f2eee522}
+#crimebar .crime-catbtn i{width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .15s;margin-right:3px}
+#crimebar .crime-catbtn[aria-expanded=true] i{transform:rotate(225deg) translate(-1px,-1px)}
+#crimebar .crime-classes{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin-top:5px;max-height:190px;overflow-y:auto;scrollbar-width:thin}
+#crimebar .crime-cl{display:flex;align-items:flex-start;gap:5px;font-size:11.5px;color:#f2eee5d0;cursor:pointer;line-height:1.25;min-width:0}
+#crimebar .crime-cl input{appearance:none;flex:none;width:12px;height:12px;margin:2px 0 0;border:1px solid #f2eee566;border-radius:3px;background:#0b0e1299;position:relative;cursor:pointer}
+#crimebar .crime-cl input:checked{background:var(--acc);border-color:var(--acc)}
+#crimebar .crime-cl input:checked:after{content:'';position:absolute;left:3px;top:0;width:3px;height:7px;border:solid #1b1712;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+#crimebar .crime-cl span{min-width:0;overflow-wrap:anywhere}
+#crimebar .crime-legend{display:grid;gap:3px}
+#crimebar .crime-ramp{display:block;height:8px;border-radius:5px}
+#crimebar .crime-ends{display:flex;justify-content:space-between;font-size:10.5px;color:var(--faint)}
+#crimebar .crime-cap,#crimebar .crime-note{font-size:10.5px;line-height:1.35;color:var(--faint)}
+body.ambient #crimebar,body.bare #crimebar{display:none}
+@media(max-width:760px){
+  #crimebar{left:12px;top:164px;width:min(298px,calc(100vw - 24px))}
+  #crimebar.collapsed{width:auto;max-width:calc(100vw - 24px)}
+  body:has(.drawer:not([hidden])) #crimebar,body.walking #crimebar{display:none}
+}
+.panel .crime-trend{display:inline-block;vertical-align:middle;font:600 11px var(--ui);padding:2px 7px;border-radius:999px;margin-left:8px;white-space:nowrap}
+.panel .crime-trend.up{background:#d9343a2e;color:#ff9d91}
+.panel .crime-trend.down{background:#2ba89e2e;color:#84ddd0}
+.panel .crime-trend.flat{background:#f2eee51f;color:var(--dim)}
+.crime-bars{display:grid;gap:7px;margin-top:3px}
+.crime-bar-top{display:flex;justify-content:space-between;gap:10px;font-size:12px;align-items:baseline}
+.crime-bar-top span{color:var(--dim);min-width:0;overflow-wrap:anywhere}
+.crime-bar-top b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.crime-bar>i{display:block;height:4px;border-radius:99px;background:#f2eee514;margin-top:3px;overflow:hidden}
+.crime-bar>i>em{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2ba89e,#e5c95c,#ee7a2d,#d9343a)}
