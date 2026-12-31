@@ -30,8 +30,15 @@ consistent locally, in CI and in Docker.
   `*.{ts,mts,js,mjs,css,json}`. `pnpm install`'s `prepare` installs the dispatcher into `.vite-hooks/_` and sets
   `core.hooksPath`.
 - **Formatting.** The whole TS/MJS/CSS/JSON codebase was formatted once in its own commit. Oxfmt ignores generated/static
-  directories and `**/*.md`, `**/*.yml`, `**/*.yaml`, `**/*.html`, `pnpm-lock.yaml`; without those ignores it would rewrite
-  Markdown, YAML and `web/index.html`.
+  directories (`dist`, `web/public`, `data`, `.geo`, `private`, `web/static`, `cities/*/static`,
+  `cities/*/registry/_status.json`) and `pnpm-lock.yaml`, plus `**/*.md`, `**/*.yml`, `**/*.yaml`, `**/*.html`; without the
+  latter ignores it would rewrite Markdown, YAML and `web/index.html`.
+- **Bake folders are outside lint, format and typecheck.** `cities/*/bake/**` contains the Python bake pipeline and four
+  hand-written TypeScript bake helpers (`cities/boston/bake/years.ts`, `cities/prague/bake/years.ts`,
+  `cities/prague/bake/build_sample_landmark.ts`, `cities/prague/bake/build_vila_okamury.ts`). They were already outside
+  `tsconfig.json` before the migration and are run as one-off scripts, so this migration excludes them from Oxfmt/Oxlint and
+  leaves them untouched; code added there gets no `pnpm run check` coverage. Revisit that separately if bake scripts should
+  share the app's toolchain.
 - **Linting.** Oxlint's default correctness set runs with the `vite-plus/oxlint-plugin` rule
   `vite-plus/prefer-vite-plus-imports: error`; `tools/dev/**` turns off `no-eval` and `unicorn/no-thenable`. Five rules are
   intentionally off:
