@@ -405,6 +405,11 @@ for (const l of LAYERS) {
   const n = CITY.text?.layers?.[l.id];
   if (n) l.name = n;
 }
+const HIDDEN = new Set(CITY.hiddenLayers ?? []);
+/** Whether a layer belongs in the Layers panel: hidden ids stay out until they have live data or show a baked overlay. */
+export function isLayerVisible(l: Layer, count: number, hidden: ReadonlySet<string> = HIDDEN): boolean {
+  return !hidden.has(l.id) || count > 0 || !!l.overlay;
+}
 const eMap = new Map<string, Layer[]>(),
   vMap = new Map<string, Layer[]>();
 for (const l of LAYERS) {

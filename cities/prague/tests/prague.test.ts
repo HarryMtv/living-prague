@@ -15,6 +15,7 @@ import { parseDepartures, routeColor } from '../adapters/transit/_predictions.ts
 import { radarTile, wmo } from '../adapters/env/weather.ts';
 import { RULES } from '../rules.ts';
 import { agoPhrase, cityTitle, getLang, searchHint, setLang, t as tr, uiLocale } from '../../../web/src/ui/i18n.ts';
+import { LAYERS, isLayerVisible, type Layer } from '../../../web/src/live/layers.ts';
 
 describe('Prague config & assets', () => {
   it('uses metric units, Europe/Prague timezone and LKPR airport', () => {
@@ -303,6 +304,39 @@ describe.skipIf(!existsSync(city + '/meta.json') || tilesCity() !== 'prague')('b
     }
     expect(inside).toBeGreaterThan(20);
     expect(matched / inside).toBeGreaterThan(0.5);
+  });
+});
+
+describe('layer visibility (hiddenLayers)', () => {
+  const make = (o: Partial<Layer> & { id: string }): Layer => ({
+    name: o.id,
+    group: 'Streets',
+    on: false,
+    icon: 'dot',
+    color: '#000000',
+    far: 0,
+    ...o,
+  });
+  const hidden = new Set(['roads']);
+
+  it('hides a hidden layer when it has no live items', () => {
+    expect(isLayerVisible(make({ id: 'roads' }), 0, hidden)).toBe(false);
+  });
+
+  it('shows a hidden layer when it has live items', () => {
+    expect(isLayerVisible(make({ id: 'roads' }), 3, hidden)).toBe(true);
+  });
+
+  it('shows a hidden overlay layer even when it has no live items', () => {
+    expect(isLayerVisible(make({ id: 'o:tunnels', overlay: 'tunnels' }), 0, new Set(['o:tunnels']))).toBe(true);
+  });
+
+  it('shows a non-hidden layer even when it has no live items', () => {
+    expect(isLayerVisible(make({ id: 'rail' }), 0, hidden)).toBe(true);
+  });
+
+  it('shows every layer when no hidden list is configured', () => {
+    expect(LAYERS.every((l) => isLayerVisible(l, 0, new Set()))).toBe(true);
   });
 });
 
