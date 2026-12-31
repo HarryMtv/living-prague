@@ -8,7 +8,7 @@
 // The film is release/media/living-boston-3-1080p60.mp4, with a 720p30 copy and its first frame as a poster.
 import { launch } from './browser.mjs';
 import { spawn, execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 const [ff = 'ffmpeg', globe = 'https://world.pja.fyi/'] = process.argv.slice(2),
   fps = 60,
   RAW = 'release/media/raw2',

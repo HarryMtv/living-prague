@@ -290,8 +290,6 @@ function drawRoadDetails(
   }
 }
 
-const MASK_SIZE = 512;
-
 self.onmessage = async (e: MessageEvent<{ id: number; url: string; size: number }>) => {
   const { id, url, size } = e.data;
   try {

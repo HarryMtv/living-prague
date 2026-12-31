@@ -156,7 +156,6 @@ class B {
 }
 const glass = '#20262c',
   dark = '#2b2d30',
-  steel = '#b9bec2',
   white = '#f1efe9';
 function railcar(
   l: number,

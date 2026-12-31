@@ -10,8 +10,6 @@ import {
 import { inBounds, type Entity } from '../../../../shared/model.ts';
 import { readings } from '../../../../server/src/adapters/env/_readings.ts';
 
-const f2c = (f: number | null | undefined) => (f == null ? undefined : (f - 32) / 1.8);
-
 const asos = defineAdapter({
   id: 'asos',
   intervalMs: 10 * 60e3,

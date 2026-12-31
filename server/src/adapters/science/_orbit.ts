@@ -5,6 +5,7 @@
  * Orbits with periods of 225 min or more need deep-space terms and are refused.
  */
 const RE = 6378.135,
+  // oxlint-disable-next-line no-loss-of-precision -- published WGS-72 constant
   XKE = 0.0743669161331734132,
   J2 = 0.001082616,
   J3 = -0.00000253881,

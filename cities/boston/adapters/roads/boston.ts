@@ -379,7 +379,9 @@ const sweeping = defineAdapter({
       for (const night of [false, true]) {
         const g = l.filter((r) => +r.s.split(':')[0] < 5 === night);
         if (!g.length || (night ? noNight : noDay)) continue;
+        // oxlint-disable-next-line typescript/require-array-sort-compare -- street name keys are strings
         const s = g.map((r) => r.s).sort()[0],
+          // oxlint-disable-next-line typescript/require-array-sort-compare -- street name keys are strings
           e = g
             .map((r) => r.e)
             .sort()

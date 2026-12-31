@@ -18,7 +18,10 @@ await p
 for (const [k, q] of pose.split('|').entries()) {
   const [x, z, dist, az, tilt] = q.split(',').map(Number);
   await p.evaluate(
-    ([x, z, dist, az, tilt]) => ((window.lb.e.rig.follow = null), 0) || window.lb.e.rig.snap({ x, z, dist, az, tilt }),
+    ([x, z, dist, az, tilt]) => {
+      window.lb.e.rig.follow = null;
+      return window.lb.e.rig.snap({ x, z, dist, az, tilt });
+    },
     [x, z, dist, az, tilt],
   );
   if (js) await p.evaluate(js);

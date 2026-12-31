@@ -1,6 +1,5 @@
-import type { CityEvent, Entity } from '../../shared/model.ts';
 import { distM } from '../../server/src/core/adapter.ts';
-import type { Ctx, Rule } from '../../server/src/intel/engine.ts';
+import type { Rule } from '../../server/src/intel/engine.ts';
 
 const MIN = 60e3,
   H = 3600e3;

@@ -732,7 +732,7 @@ export class App {
       if (w) this.panel.append(w);
     }
     if (keep && !force) this.panel.append(keep);
-    else if (s.t === 'entity' || s.t === 'event' || s.t === 'place' || s.t === 'building') this.extra(s);
+    else if (s.t === 'entity' || s.t === 'event' || s.t === 'place' || s.t === 'building') void this.extra(s);
     this.panel.scrollTop = force ? 0 : y;
     if (s.t === 'building') this.opts.offer(s.id, () => this.sel === s);
   }

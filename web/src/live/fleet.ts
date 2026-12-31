@@ -4,7 +4,7 @@ import { toX, toZ } from '../../../shared/geo.ts';
 import { U } from '../engine/env.ts';
 import type { Engine } from '../engine/engine.ts';
 import { Batch, MODELS } from './models.ts';
-import { COMMON_FRAG, COMMON_VERT } from '../engine/env.ts';
+import { COMMON_FRAG } from '../engine/env.ts';
 
 export class Path {
   s: Float32Array;

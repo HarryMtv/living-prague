@@ -5,7 +5,6 @@ import { COMMON_FRAG, COMMON_VERT, U } from '../engine/env.ts';
 import type { Engine } from '../engine/engine.ts';
 import { LAYERS, layerOfEntity, layerOfEvent, type Layer } from './layers.ts';
 import type { Live } from './store.ts';
-import type { Fleet } from './fleet.ts';
 
 const ICONS: Record<string, string> = {
   shield: 'M12 4l7 3v5c0 4.5-3 7.5-7 8.5C8 19.5 5 16.5 5 12V7zM9.2 12l2 2 3.6-4',
@@ -109,7 +108,6 @@ export class World {
   constructor(
     private en: Engine,
     private live: Live,
-    private fleet: Fleet,
   ) {
     en.scene.add(this.group);
     const a = atlas(),

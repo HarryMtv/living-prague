@@ -904,7 +904,7 @@ const server = createServer(
     if (u.pathname.startsWith('/api/')) api(req, res, u).catch(fail);
     else
       try {
-        file(req, res, u);
+        void file(req, res, u);
       } catch (e) {
         fail(e);
       }

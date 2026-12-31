@@ -18,7 +18,7 @@ import { Fleet } from './live/fleet.ts';
 import { Traffic3D } from './live/traffic3d.ts';
 import { World } from './live/world.ts';
 import { layer, layerOfEntity } from './live/layers.ts';
-import { App, VIEWS, type Poi } from './ui/app.ts';
+import { App, type Poi } from './ui/app.ts';
 import { Clock } from './ui/clock.ts';
 import { Labels, type Place } from './ui/labels.ts';
 import { toX, toZ } from '../../shared/geo.ts';
@@ -127,7 +127,7 @@ prog(tr('Finding everyone'), 0.5);
 const live = new Live(),
   fleet = new Fleet(en),
   traffic3d = new Traffic3D(en),
-  world = new World(en, live, fleet),
+  world = new World(en, live),
   weather = new Weather(en),
   labels = new Labels(en),
   clock = new Clock(live, fleet, world);
@@ -422,7 +422,7 @@ function sky(dt: number) {
   }
   const sdt = skyAcc;
   skyAcc = 0;
-  const w: any = { ...(clock.weather() ?? {}), ...(clock.preview ? PREV[clock.preview] : {}) };
+  const w: any = { ...clock.weather(), ...(clock.preview ? PREV[clock.preview] : {}) };
   skyWx = w;
   const f: any = clock.env('forecast'),
     t = clock.lightTime(),

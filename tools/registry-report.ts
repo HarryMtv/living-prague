@@ -3,7 +3,6 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CITY_DIR, loadRegistry } from '../server/src/core/load.ts';
-import { CITY } from '../shared/city.ts';
 import type { SourceHealth, SourceRecord } from '../shared/model.ts';
 
 type Row = SourceRecord & { health: SourceHealth | null; lastSuccess: number | null; reliability: number | null };

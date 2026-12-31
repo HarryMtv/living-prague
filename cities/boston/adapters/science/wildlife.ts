@@ -1,4 +1,4 @@
-import { defineAdapter, ts, plain, localDate, localTime } from '../../../../server/src/core/adapter.ts';
+import { defineAdapter, plain, localDate, localTime } from '../../../../server/src/core/adapter.ts';
 import { inBounds, type CityEvent, type Entity } from '../../../../shared/model.ts';
 
 const HOME = 'https://website.whoi.edu/robots4whales/';

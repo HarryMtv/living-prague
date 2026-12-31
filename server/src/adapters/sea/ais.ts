@@ -31,7 +31,8 @@ const aisstream = defineAdapter({
         ws.on('error', () => {});
         ws.terminate();
         fleet.save(true);
-        e ? reject(e) : resolve();
+        if (e) reject(e);
+        else resolve();
       };
       const stop = () => end();
       const tick = setInterval(() => {

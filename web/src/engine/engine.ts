@@ -52,6 +52,7 @@ export class Engine {
   mode: ModeId = 'default';
   onMode: ((m: RenderMode) => void)[] = [];
   private modeK = 0;
+  // oxlint-disable-next-line no-unused-private-class-members -- registers the per-frame fadeMode handler
   private modeTick = this.onFrame.push((dt) => this.fadeMode(dt));
   setMode(id: ModeId): RenderMode {
     try {

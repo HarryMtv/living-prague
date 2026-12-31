@@ -75,7 +75,6 @@ export default defineAdapter({
     const qnh = qnhs.length >= 5 ? qnhs[qnhs.length >> 1] : 1013.25;
     const out: Entity[] = [],
       calls: string[] = [];
-    let withheld = 0;
     for (const a of list) {
       if (a.lat == null || a.lon == null) continue;
       const ground = a.alt_baro === 'ground',
@@ -87,7 +86,6 @@ export default defineAdapter({
             !(cleared.has(a.hex) || (CARRIERS.has(a.flight?.slice(0, 3) ?? '') && AIRLINE.test(a.flight?.trim() ?? '')))
           : withhold(a)
       ) {
-        withheld++;
         cleared.delete(a.hex);
         continue;
       }

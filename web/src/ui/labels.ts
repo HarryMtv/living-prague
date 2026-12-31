@@ -15,7 +15,6 @@ export interface Place {
 /** Cartographic lettering: a small pool of DOM labels placed by priority with collision avoidance. */
 export class Labels {
   el = h('div', { class: 'labels', 'aria-hidden': 'true' });
-  private pool: { e: HTMLDivElement; id: string; a: number }[] = [];
   private list: Place[] = [];
   on = true;
   private tick = 0;

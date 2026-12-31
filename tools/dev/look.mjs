@@ -1,6 +1,6 @@
 // Review harness: node tools/dev/look.mjs <name> '<json>'   (json: {poses:[[x,z,dist,az,tilt],..], light, preview, js, w, h, dpr, ui, q, url, perf})
 import { launch } from './browser.mjs';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 const name = process.argv[2],
   o = JSON.parse(process.argv[3] ?? '{}'),
   w = o.w ?? 1600,

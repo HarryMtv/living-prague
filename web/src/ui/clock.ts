@@ -140,7 +140,7 @@ export class Clock {
             t: g.t,
             basis: 'historical',
             props: {
-              ...(liveE?.props ?? {}),
+              ...liveE?.props,
               color,
               route:
                 kind === 'bus' ? /Route (\S+)/.exec(label)?.[1] : (liveE?.props.route ?? this.routeOf(kind, label)),

@@ -17,7 +17,7 @@ import { check, CITY, ENGINE } from '../shared/city.ts';
 import { phenology, sunMoon } from '../web/src/engine/sky.ts';
 import { toLat, toLon, toX, toZ } from '../shared/geo.ts';
 import { Path, aircraftModel, skyY } from '../web/src/live/fleet.ts';
-import { decodeHeight, decodeTile } from '../web/src/engine/codec.ts';
+import { decodeTile } from '../web/src/engine/codec.ts';
 import { LAYERS, layerOfEvent } from '../web/src/live/layers.ts';
 
 describe('registry', async () => {

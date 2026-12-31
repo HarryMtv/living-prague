@@ -1,4 +1,4 @@
-import { defineAdapter, ts, localDate, localOffsetMs } from '../../core/adapter.ts';
+import { defineAdapter, localDate, localOffsetMs } from '../../core/adapter.ts';
 import { CENTER, type CityEvent, type Entity } from '../../../../shared/model.ts';
 import { CITY } from '../../../../shared/city.ts';
 import { HM, LOCALE } from '../../../../shared/units.ts';

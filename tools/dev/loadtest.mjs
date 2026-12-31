@@ -21,11 +21,9 @@ const meta = JSON.parse(readFileSync('web/public/city/meta.json')),
   ];
 let stream = 0,
   first = [],
-  msgs = 0,
   open = 0,
   refused = 0,
   tileBytes = 0,
-  tileN = 0,
   t429 = 0,
   lat = [];
 const get = (p, ip) =>
@@ -37,7 +35,6 @@ const get = (p, ip) =>
           if (x.statusCode === 429) t429++;
           x.on('data', (d) => (tileBytes += d.length));
           x.on('end', () => {
-            tileN++;
             lat.push(performance.now() - t);
             res();
           });
@@ -66,7 +63,6 @@ const viewer = async (i) => {
         let f = false;
         r.on('data', (d) => {
           stream += d.length;
-          msgs++;
           if (!f) {
             f = true;
             first.push(performance.now() - t);

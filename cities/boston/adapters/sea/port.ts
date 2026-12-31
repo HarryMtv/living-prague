@@ -192,7 +192,11 @@ export function activeServices(f: Feed, ymd: string): Set<string> {
   const on = new Set(
     f.cal.filter((c) => c[day] === '1' && c.start_date <= d && d <= c.end_date).map((c) => c.service_id),
   );
-  for (const x of f.dates) if (x.date === d) x.exception_type === '1' ? on.add(x.service_id) : on.delete(x.service_id);
+  for (const x of f.dates)
+    if (x.date === d) {
+      if (x.exception_type === '1') on.add(x.service_id);
+      else on.delete(x.service_id);
+    }
   return on;
 }
 /** Where the timetable puts a trip `now`, following the published shape between the two stops. */

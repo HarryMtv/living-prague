@@ -165,6 +165,7 @@ export function cellMetrics(data: CrimeData, cell: CrimeCell, mask: boolean[], m
 }
 
 export function computeScores(data: CrimeData, mask: boolean[], metric: CrimeMetric): number[] {
+  // oxlint-disable-next-line unicorn/no-new-array -- preallocating the fixed-length numeric output array
   const out = new Array<number>(data.cells.length);
   for (let i = 0; i < data.cells.length; i++) {
     const m = cellMetrics(data, data.cells[i], mask, metric);

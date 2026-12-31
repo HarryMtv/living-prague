@@ -233,7 +233,7 @@ export class CameraRig {
 
   requestLock() {
     if (this.navMode !== 'orbit' && document.pointerLockElement !== this.el) {
-      this.el.requestPointerLock?.();
+      void this.el.requestPointerLock?.();
     }
   }
 

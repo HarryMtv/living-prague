@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { createServer } from 'node:http';
-import { localTime, csv, defineAdapter, distM, ical, plain, redact, ts, xmlAll } from '../server/src/core/adapter.ts';
+import { csv, defineAdapter, distM, ical, plain, redact, ts, xmlAll } from '../server/src/core/adapter.ts';
 import { GridIndex } from '../server/src/core/spatial.ts';
 import { Store } from '../server/src/core/store.ts';
 import { Runner } from '../server/src/core/runtime.ts';
@@ -267,8 +267,7 @@ describe('outbound privacy', () => {
     expect(ua).not.toMatch(/boston|bosmap|@/i);
   });
   it('has no project name or contact in any adapter request', async () => {
-    const { readdirSync, readFileSync } = await import('node:fs'),
-      { ROOT } = await import('../server/src/core/load.ts');
+    const { readdirSync, readFileSync } = await import('node:fs');
     const { ADAPTER_DIRS } = await import('../server/src/core/load.ts'),
       { existsSync } = await import('node:fs'),
       { join } = await import('node:path');
