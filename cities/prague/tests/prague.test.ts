@@ -322,9 +322,12 @@ describe('layer visibility (hiddenLayers)', () => {
 
   it('hides a hidden layer when it has no live items', () => {
     expect(isLayerVisible(make({ id: 'roads' }), 0, hidden)).toBe(false);
+    expect(isLayerVisible(make({ id: 'roads' }), -1, hidden)).toBe(false);
+    expect(isLayerVisible(make({ id: 'roads', overlay: '' }), 0, hidden)).toBe(false);
   });
 
   it('shows a hidden layer when it has live items', () => {
+    expect(isLayerVisible(make({ id: 'roads' }), 1, hidden)).toBe(true);
     expect(isLayerVisible(make({ id: 'roads' }), 3, hidden)).toBe(true);
   });
 
@@ -380,6 +383,7 @@ describe('Prague hidden layers', () => {
         .map((l) => l.id)
         .sort(),
     ).toEqual([...ACTIVE].sort());
+    expect(LAYERS.every((l) => isLayerVisible(l, 1))).toBe(true);
   });
 });
 

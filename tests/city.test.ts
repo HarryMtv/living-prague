@@ -216,7 +216,8 @@ describe('files', () => {
         }
       };
     for (const h of [undefined, [], ['roads', 'art']]) expect(ok(h)).toBe(true);
-    for (const h of ['roads', true, 42, {}, [''], [123], ['roads', ''], ['roads', null]]) expect(ok(h)).toBe(false);
+    for (const h of ['roads', null, true, 42, {}, [''], [123], ['roads', ''], ['roads', null]])
+      expect(ok(h)).toBe(false);
   });
   it('credits the engine and the list of cities by https addresses', () => {
     for (const u of [ENGINE.repo, ENGINE.world[1]]) expect(new URL(u).protocol).toBe('https:');
