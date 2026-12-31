@@ -72,7 +72,6 @@ interface PillBtn<K extends string> {
 }
 interface PillGroup<K extends string> {
   el: HTMLElement;
-  label: HTMLElement;
   ariaKey: string;
   items: PillBtn<K>[];
 }
@@ -81,7 +80,6 @@ function buildPills<K extends string>(
   list: [K, string, string?][],
   onPick: (k: K) => void,
 ): PillGroup<K> {
-  const label = h('span', {}, tr(ariaKey));
   const el = h('div', { class: 'hm-pills', role: 'group', 'aria-label': tr(ariaKey) });
   const items: PillBtn<K>[] = list.map(([key, textKey, hintKey]) => {
     const lbl = h('span', {}, tr(textKey));
@@ -98,10 +96,9 @@ function buildPills<K extends string>(
     el.append(btn);
     return { key, el: btn, label: lbl, textKey, hintKey };
   });
-  return { el, label, ariaKey, items };
+  return { el, ariaKey, items };
 }
 function relabelPills<K extends string>(g: PillGroup<K>) {
-  g.label.textContent = tr(g.ariaKey);
   g.el.setAttribute('aria-label', tr(g.ariaKey));
   for (const b of g.items) {
     b.label.textContent = tr(b.textKey);

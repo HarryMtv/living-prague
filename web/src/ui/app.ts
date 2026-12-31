@@ -21,7 +21,7 @@ import type { Future } from '../live/future.ts';
 import type { Tours } from '../live/tours.ts';
 import { HEATMAP_LAYER_IDS, type HeatmapLayerId, type HeatmapManager, type HeatmapPick } from '../live/heatmaps.ts';
 import { cellMetrics, cellPercentile, crimePeriod, crimeTrend, presetMask } from '../live/crime-math.ts';
-import { noiseLevel, noiseNormalized } from '../live/noise-math.ts';
+import { noiseLevelForMode } from '../live/noise-math.ts';
 import { priceDeltaPct } from '../live/prices-math.ts';
 import { normalizedWeights, type LivabilityFactor } from '../live/livability-math.ts';
 import {
@@ -1646,6 +1646,7 @@ export class App {
                 h('input', {
                   type: 'checkbox',
                   checked: l.on,
+                  disabled: isHeat && !!this.hooks.heatmaps?.isUnavailable(l.id),
                   onchange: (e: Event) => {
                     const checked = (e.target as HTMLInputElement).checked;
                     if (isHeat && this.hooks.heatmaps) {
@@ -1721,8 +1722,12 @@ export class App {
       const row = this.drawer.querySelector(`label.ly[data-layer="${id}"]`) as HTMLElement | null;
       if (!row) continue;
       const cb = row.querySelector('input') as HTMLInputElement | null;
-      if (cb) cb.checked = layer(id).on;
-      row.classList.toggle('none', !!this.hooks.heatmaps?.isUnavailable(id));
+      const unavailable = !!this.hooks.heatmaps?.isUnavailable(id);
+      if (cb) {
+        cb.checked = layer(id).on;
+        cb.disabled = unavailable;
+      }
+      row.classList.toggle('none', unavailable);
     }
   }
   /** Side card for the active heatmap pick. */
@@ -1797,7 +1802,7 @@ export class App {
       data = m?.noiseData;
     if (!m || !data || !m.shown) return null;
     const hood = this.hoodAt(p.x, p.z);
-    const level = noiseLevel(noiseNormalized(p.day, p.night, m.noiseMode));
+    const level = noiseLevelForMode(p.day, p.night, m.noiseMode);
     const LEVELS: Record<string, string> = {
       quiet: 'Quiet',
       moderate: 'Moderate',
@@ -1813,7 +1818,7 @@ export class App {
     const rows: (Node | null)[] = [
       this.row(tr('Day'), p.day > 0 ? `${Math.round(p.day)} dB` : tr('No data')),
       this.row(tr('Night'), p.night > 0 ? `${Math.round(p.night)} dB` : tr('No data')),
-      this.row(tr('Noise level'), tr(LEVELS[level] ?? level)),
+      this.row(tr('Noise level'), level ? tr(LEVELS[level] ?? level) : tr('No data')),
     ];
     return [
       h('p', { class: 'kick' }, hood ?? tr('Noise map')),
@@ -1905,7 +1910,7 @@ export class App {
             h('b', {}, has ? String(Math.round(pct)) : tr('No data')),
           ),
           h('i', {}, h('em', { style: `width:${has ? Math.max(3, Math.round(pct)) : 0}%` })),
-          h('p', { class: 'hm-factor-sub' }, has ? metric || '—' : tr('No data')),
+          has ? h('p', { class: 'hm-factor-sub' }, metric || '—') : null,
         );
       }),
     );

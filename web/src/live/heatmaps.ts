@@ -218,6 +218,8 @@ export class HeatmapManager {
   toggle(id: HeatmapLayerId, on: boolean) {
     if (this.disposed) return;
     if (on) {
+      // an unavailable layer must never replace a working active heatmap
+      if (this.isUnavailable(id)) return;
       for (const other of HEATMAP_LAYER_IDS) layer(other).on = other === id;
     } else {
       layer(id).on = false;

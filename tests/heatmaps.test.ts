@@ -28,6 +28,7 @@ import {
   NOISE_RAMP,
   noiseComfort,
   noiseLevel,
+  noiseLevelForMode,
   noiseNormalized,
   normalizeNoiseDay,
   normalizeNoiseNight,
@@ -256,6 +257,26 @@ describe('noise-math', () => {
     expect(noiseLevel(-0.5)).toBe('quiet');
     expect(noiseLevel(1.5)).toBe('very-loud');
     expect(noiseLevel(Number.NaN)).toBe('quiet');
+  });
+
+  it('returns null from noiseLevelForMode when the active mode has no dB reading', () => {
+    // flags-only cell (no day or night dB) is No data in every mode
+    expect(noiseLevelForMode(0, 0, 'day')).toBeNull();
+    expect(noiseLevelForMode(0, 0, 'night')).toBeNull();
+    expect(noiseLevelForMode(0, 0, 'peak')).toBeNull();
+    // day-only cell is unavailable at night, available by day / peak
+    expect(noiseLevelForMode(58, 0, 'night')).toBeNull();
+    expect(noiseLevelForMode(58, 0, 'day')).toBe('moderate');
+    expect(noiseLevelForMode(58, 0, 'peak')).toBe('moderate');
+    // night-only cell is unavailable by day, available at night / peak
+    expect(noiseLevelForMode(0, 45, 'day')).toBeNull();
+    expect(noiseLevelForMode(0, 45, 'night')).toBe('quiet');
+    expect(noiseLevelForMode(0, 45, 'peak')).toBe('quiet');
+    // both readings present
+    expect(noiseLevelForMode(75, 65, 'day')).toBe('very-loud');
+    expect(noiseLevelForMode(75, 65, 'night')).toBe('very-loud');
+    expect(noiseLevelForMode(45, 40, 'peak')).toBe('quiet');
+    expect(noiseLevelForMode(58, 55, 'night')).toBe('elevated');
   });
 
   it('computes comfort from both bands or a single band and NaN when missing', () => {
@@ -1178,8 +1199,7 @@ describe('HeatmapManager', () => {
     }
   });
 
-  // TODO(QA round 1, OPEN ISSUE #2): clicking/toggling an already-unavailable heatmap turns off the active heatmap.
-  it.skip('does not turn off the active heatmap when toggling an unavailable heatmap on', async () => {
+  it('does not turn off the active heatmap when toggling an unavailable heatmap on', async () => {
     resetLayers();
     const scene = new THREE.Scene();
     const mf = mockFetch(async (url) => (url.includes('noise') ? fail(404) : ok(CRIME)));

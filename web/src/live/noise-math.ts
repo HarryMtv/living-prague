@@ -97,6 +97,16 @@ export function noiseLevel(t: number): NoiseLevel {
   return 'very-loud';
 }
 
+/**
+ * Qualitative noise level for the active mode, or null when that mode has no dB reading
+ * (day-only cell in Night mode, night-only cell in Day mode, or flags-only cells in any mode).
+ */
+export function noiseLevelForMode(day: number, night: number, mode: NoiseMode): NoiseLevel | null {
+  const has = mode === 'day' ? day > 0 : mode === 'night' ? night > 0 : day > 0 || night > 0;
+  if (!has) return null;
+  return noiseLevel(noiseNormalized(day, night, mode));
+}
+
 /** Positive comfort in [0,1] from day and night dB; NaN when both are missing (0). */
 export function noiseComfort(dayDb: number, nightDb: number): number {
   const hasDay = Number.isFinite(dayDb) && dayDb > 0;
