@@ -8,7 +8,15 @@ import type { Live } from '../live/store.ts';
 import type { Fleet, Track } from '../live/fleet.ts';
 import type { World } from '../live/world.ts';
 import { iconPath } from '../live/world.ts';
-import { LAYERS, isLayerVisible, layer, layerOfEntity, layerOfEvent, saveLayers } from '../live/layers.ts';
+import {
+  LAYERS,
+  isLayerVisible,
+  layer,
+  layerOfEntity,
+  layerOfEvent,
+  saveLayers,
+  setAllVisibleLayers,
+} from '../live/layers.ts';
 import { airSpeed, altitude, areaSqFt, boatSpeed, height, METRIC, speed, temp } from '../../../shared/units.ts';
 import { ago, dayKey, fDay, fTime, fWhen, h, safeUrl, svg } from './dom.ts';
 import type { Clock } from './clock.ts';
@@ -22,7 +30,7 @@ import type { Tours } from '../live/tours.ts';
 import { HEATMAP_LAYER_IDS, type HeatmapLayerId, type HeatmapManager, type HeatmapPick } from '../live/heatmaps.ts';
 import { cellMetrics, cellPercentile, crimePeriod, crimeTrend, presetMask } from '../live/crime-math.ts';
 import { noiseLevelForMode } from '../live/noise-math.ts';
-import { priceDeltaPct } from '../live/prices-math.ts';
+import { priceDeltaLabel, priceDeltaPct } from '../live/prices-math.ts';
 import { normalizedWeights, type LivabilityFactor } from '../live/livability-math.ts';
 import {
   aboutFormNote,
@@ -36,6 +44,7 @@ import {
   crimeClassLabel,
   getLang,
   onLang,
+  priceUnit,
   searchHint,
   setLang,
   t as tr,
@@ -1616,11 +1625,10 @@ export class App {
           'button',
           {
             onclick: () => {
-              const any = visible.some((l) => l.on);
-              for (const l of visible) {
-                if (any) l.on = false;
-                else l.on = !(HEATMAP_LAYER_IDS as readonly string[]).includes(l.id);
-              }
+              setAllVisibleLayers(
+                visible,
+                visible.some((l) => l.on),
+              );
               this.layerChange();
               this.renderLayers();
             },
@@ -1813,7 +1821,7 @@ export class App {
     const badges: Node[] = [];
     if (p.airport) badges.push(h('span', { class: 'hm-badge airport' }, tr('Airport noise zone')));
     if (p.quiet) badges.push(h('span', { class: 'hm-badge quiet' }, tr('Quiet area')));
-    const source = data.source || 'IPR Praha';
+    const source = data.source || tr('Noise data');
     const period = data.period ?? '';
     const rows: (Node | null)[] = [
       this.row(tr('Day'), p.day > 0 ? `${Math.round(p.day)} dB` : tr('No data')),
@@ -1826,21 +1834,18 @@ export class App {
       h('dl', {}, ...(rows.filter(Boolean) as Node[])),
       badges.length ? h('div', { class: 'hm-badges' }, ...badges) : null,
       h('p', { class: 'prov soft' }, `${source}${period ? `, ${period}` : ''}`),
-      h('p', { class: 'note' }, tr('Strategic noise map (ZÚR), not live measurements.')),
+      h('p', { class: 'note' }, tr('Strategic noise map, not live measurements.')),
     ];
   }
-  /** Side card for a clicked land-price cell: CZK/m², delta vs city median and valuation year. */
+  /** Side card for a clicked land-price cell: price per m², delta vs city median and valuation year. */
   private priceCard(p: Extract<HeatmapPick, { layer: 'price-heatmap' }>): (Node | null)[] | null {
     const m = this.hooks.heatmaps,
       data = m?.priceData;
     if (!m || !data || !m.shown) return null;
     const hood = this.hoodAt(p.x, p.z);
-    const delta = priceDeltaPct(p.price, data.p50);
-    const dTxt = Number.isFinite(delta)
-      ? `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${Math.abs(Math.round(delta))}%`
-      : '—';
-    const unit = tr('CZK/m²');
-    const fmt = (v: number) => `${fmtNumPrice(v)} ${unit}`;
+    const dTxt = priceDeltaLabel(priceDeltaPct(p.price, data.p50));
+    const unit = priceUnit(data.currency);
+    const fmt = (v: number) => `${fmtNumPrice(v)} ${unit}`.trim();
     return [
       h('p', { class: 'kick' }, hood ?? tr('Land prices')),
       h('h2', {}, tr('Land value')),
@@ -1854,7 +1859,7 @@ export class App {
           this.row(tr('Valuation year'), String(data.year)),
         ].filter(Boolean) as Node[]),
       ),
-      h('p', { class: 'prov soft' }, `${data.source || 'IPR Praha'}, ${data.year}`),
+      h('p', { class: 'prov soft' }, `${data.source || tr('Land price data')}, ${data.year}`),
       h('p', { class: 'note' }, tr('Building-plot valuations, not asking prices or appraisals.')),
     ];
   }
@@ -1882,7 +1887,7 @@ export class App {
           .filter(Boolean)
           .join(' · ')
       : '';
-    const priceRaw = p.price ? `${fmtNumPrice(p.price.price)} ${tr('CZK/m²')}` : '';
+    const priceRaw = p.price ? `${fmtNumPrice(p.price.price)} ${priceUnit(m.priceData?.currency)}`.trim() : '';
     const defs: [LivabilityFactor, string, number | null, string][] = [
       [
         'safety',

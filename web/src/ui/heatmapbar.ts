@@ -1,5 +1,5 @@
 import { h, svg } from './dom.ts';
-import { crimeClassLabel, onLang, t as tr, uiLocale } from './i18n.ts';
+import { crimeClassLabel, onLang, priceUnit, t as tr, uiLocale } from './i18n.ts';
 import { CRIME_RAMP, crimePeriod, type CrimeMetric, type CrimePresetName } from '../live/crime-math.ts';
 import { NOISE_RAMP, type NoiseMode } from '../live/noise-math.ts';
 import { PRICE_RAMP, type PriceMetric } from '../live/prices-math.ts';
@@ -120,8 +120,7 @@ function rampBar(colors: readonly string[]): HTMLElement {
   });
 }
 const fmtNum = (v: number, d = 0) => v.toLocaleString(uiLocale(), { maximumFractionDigits: d });
-const priceUnit = () => tr('CZK/m²');
-const fmtPrice = (v: number) => `${fmtNum(v)} ${priceUnit()}`;
+const fmtPrice = (v: number, currency: string) => `${fmtNum(v)} ${priceUnit(currency)}`.trim();
 
 /** Top-left HUD for the active heatmap layer: controls, ramp legend, source/period caption and disclaimer. */
 export class HeatmapBar {
@@ -523,23 +522,23 @@ export class HeatmapBar {
         this.noiseLow.textContent = tr('Low noise');
         this.noiseHigh.textContent = tr('Very loud');
       }
-      this.noiseNote.textContent = tr('Strategic noise map (ZÚR), not live measurements.');
+      this.noiseNote.textContent = tr('Strategic noise map, not live measurements.');
       const d = this.m.noiseData;
-      const source = d?.source || 'IPR Praha';
+      const source = d?.source || tr('Noise data');
       const period = d?.period ?? '';
       this.noiseCap.textContent = `${source}${period ? `, ${period}` : ''}`;
     } else if (active === 'price-heatmap') {
       setPill(this.priceMetric, this.m.priceMetric, true);
       const d = this.m.priceData;
       if (this.m.priceMetric === 'log') {
-        this.priceLow.textContent = d ? fmtPrice(d.p05) : '—';
-        this.priceHigh.textContent = d ? fmtPrice(d.p98) : '—';
+        this.priceLow.textContent = d ? fmtPrice(d.p05, d.currency) : '—';
+        this.priceHigh.textContent = d ? fmtPrice(d.p98, d.currency) : '—';
       } else {
         this.priceLow.textContent = '−50%';
         this.priceHigh.textContent = '+100%';
       }
       this.priceNote.textContent = tr('Building-plot valuations, not asking prices or appraisals.');
-      const source = d?.source || 'IPR Praha';
+      const source = d?.source || tr('Land price data');
       this.priceCap.textContent = `${source}${d?.year ? `, ${d.year}` : ''}`;
     } else {
       const preset = this.m.livabilityPreset;

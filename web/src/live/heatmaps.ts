@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import { layer, saveLayers } from './layers.ts';
 import { HeatmapSurface } from './heatmap-surface.ts';
+import { HEATMAP_LAYER_IDS, type HeatmapLayerId } from './heatmap-common.ts';
 import {
   detectPreset,
   pickNearestCell,
@@ -42,8 +43,7 @@ import {
   type LivabilityWeights,
 } from './livability-math.ts';
 
-export const HEATMAP_LAYER_IDS = ['crime-heatmap', 'noise-heatmap', 'price-heatmap', 'livability-heatmap'] as const;
-export type HeatmapLayerId = (typeof HEATMAP_LAYER_IDS)[number];
+export { HEATMAP_LAYER_IDS, type HeatmapLayerId };
 /** Deterministic winner when several heatmap layers are on (e.g. from edited localStorage). */
 export const HEATMAP_PRIORITY: readonly HeatmapLayerId[] = [
   'livability-heatmap',
@@ -155,9 +155,11 @@ export class HeatmapManager {
     this.surface = new HeatmapSurface(scene, height);
     const m = readSetting<CrimeMetric>('crime.metric', 'harm');
     this.crimeMetric = m === 'perCapita' || m === 'raw' ? m : 'harm';
-    const savedMask = readSetting<boolean[] | null>('crime.mask', null);
+    const savedMask = readSetting<unknown>('crime.mask', null);
     this.crimeMask =
-      Array.isArray(savedMask) && savedMask.length === 12 ? savedMask.map(Boolean) : presetMask('serious');
+      Array.isArray(savedMask) && savedMask.length > 0 && savedMask.every((v) => typeof v === 'boolean')
+        ? savedMask.map(Boolean)
+        : presetMask('serious');
     const nm = readSetting<NoiseMode>('noise.mode', 'day');
     this.noiseMode = nm === 'night' || nm === 'peak' ? nm : 'day';
     this.noiseAirport = readSetting<boolean>('noise.airport', true) !== false;
@@ -207,8 +209,11 @@ export class HeatmapManager {
         return this.unavail.noise;
       case 'price-heatmap':
         return this.unavail.prices;
-      case 'livability-heatmap':
-        return this.unavail.livability;
+      case 'livability-heatmap': {
+        if (this.unavail.livability) return true;
+        const missing = (this.unavail.crime ? 1 : 0) + (this.unavail.noise ? 1 : 0) + (this.unavail.prices ? 1 : 0);
+        return missing >= 2;
+      }
       default:
         return false;
     }
@@ -290,8 +295,11 @@ export class HeatmapManager {
       if (this.disposed) return null;
       const ok = kind === 'crime' ? validCrimeData(d) : kind === 'noise' ? validNoiseData(d) : validPriceData(d);
       if (!ok) throw new Error('invalid ' + kind + ' data');
-      if (kind === 'crime') this.bases.crime = d as CrimeData;
-      else if (kind === 'noise') this.bases.noise = d as NoiseData;
+      if (kind === 'crime') {
+        const crime = d as CrimeData;
+        this.bases.crime = crime;
+        this.crimeMask = this.fitCrimeMask(this.crimeMask, crime.classes.length);
+      } else if (kind === 'noise') this.bases.noise = d as NoiseData;
       else this.bases.prices = d as PriceData;
       return this.bases[kind];
     } catch {
@@ -379,7 +387,7 @@ export class HeatmapManager {
       return;
     }
     // Livability: fetch all three base datasets in parallel and require at least two
-    if (this.unavail.livability) {
+    if (this.isUnavailable('livability-heatmap')) {
       this.failUnavailable('livability-heatmap');
       return;
     }
@@ -433,15 +441,22 @@ export class HeatmapManager {
     writeSetting('crime.metric', metric);
     this.rerender();
   }
+  /** Resize a class mask to match the loaded city's offense-class count. */
+  private fitCrimeMask(mask: boolean[], n: number): boolean[] {
+    if (n <= 0 || mask.length === n) return mask;
+    if (mask.length > n) return mask.slice(0, n);
+    return [...mask, ...Array.from({ length: n - mask.length }, () => false)];
+  }
   setCrimeMask(mask: boolean[]) {
-    const m = mask.slice(0, 12).map(Boolean);
-    while (m.length < 12) m.push(false);
+    const n = this.bases.crime?.classes.length ?? Math.max(mask.length, 12);
+    const m = mask.slice(0, n).map(Boolean);
+    while (m.length < n) m.push(false);
     this.crimeMask = m;
     writeSetting('crime.mask', m);
     this.rerender();
   }
   setCrimePreset(id: CrimePresetName) {
-    this.setCrimeMask(presetMask(id));
+    this.setCrimeMask(presetMask(id, this.bases.crime?.classes.length ?? 12));
   }
   toggleCrimeClass(i: number) {
     const m = this.crimeMask.slice();

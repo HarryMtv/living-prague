@@ -65,9 +65,10 @@ describe('rendering & engine invariants', () => {
 
   it('server revalidates every baked heatmap data.json and prefers tracked city static files', () => {
     const src = fs.readFileSync(path.join(ROOT, 'server/src/main.ts'), 'utf8');
-    expect(src).toMatch(/const revalidate =[\s\S]{0,700}city\/crime\/data\.json/);
-    expect(src).toMatch(/const revalidate =[\s\S]{0,700}city\/noise\/data\.json/);
-    expect(src).toMatch(/const revalidate =[\s\S]{0,700}city\/prices\/data\.json/);
+    expect(src).toMatch(
+      /const revalidate =[^;]*city\/crime\/data\.json[^;]*city\/noise\/data\.json[^;]*city\/prices\/data\.json/,
+    );
+    expect(src).toMatch(/for \(const root of city \? \[PUB, DIST\] : \[DIST\]\)/);
   });
 
   it('facade atlas uses continuous textureGrad to prevent 1-px seams at window boundaries', () => {

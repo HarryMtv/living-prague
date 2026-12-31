@@ -93,6 +93,13 @@ export function priceDeltaPct(price: number, median: number): number {
   return (price / median - 1) * 100;
 }
 
+/** Signed percent label for a delta; rounds first so +0.39% renders as "0%", never "+0%" or "−0%". */
+export function priceDeltaLabel(delta: number): string {
+  if (!Number.isFinite(delta)) return '—';
+  const v = Math.round(delta);
+  return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}%`;
+}
+
 /**
  * Rasterize the 512×512 RGBA land-price texture in place. Pixel (0, 0) is the north-west corner
  * (minX, minZ), matching UV (0, 0) with DataTexture.flipY = false.

@@ -187,9 +187,11 @@ def gpkg_blob_rings(blob: bytes) -> list:
     if not blob or len(blob) < 8 or blob[0:2] != b"GP":
         return []
     flags = blob[3]
-    if flags & 1:  # empty geometry
+    # OGC GeoPackage binary header: bit 0 = little-endian header, bit 4 (0x10) = empty geometry,
+    # bits 1-3 = envelope indicator.
+    if flags & 0x10:  # empty geometry
         return []
-    header_order = "<" if (flags & 0x10) else ">"
+    header_order = "<" if (flags & 0x01) else ">"
     env_code = (flags >> 1) & 7
     env_doubles = (0, 4, 6, 6, 8)[env_code] if env_code <= 4 else 0
     pos = 8 + 8 * env_doubles  # magic(2)+version(1)+flags(1)+srs_id(4)+envelope
@@ -214,7 +216,8 @@ def load_gpkg(path: Path) -> list:
             for (name,) in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall():
                 if name.startswith("gpkg_") or name.startswith("sqlite_"):
                     continue
-                cols = [r[1] for r in con.execute(f'PRAGMA table_info("{name}")').fetchall()]
+                qt = str(name).replace('"', '""')
+                cols = [r[1] for r in con.execute(f'PRAGMA table_info("{qt}")').fetchall()]
                 gcols = [c for c in cols if "geom" in c.lower()]
                 if gcols:
                     tables.append((name, gcols[0]))

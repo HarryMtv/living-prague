@@ -4,6 +4,9 @@
  */
 
 export const HEATMAP_SIZE = 512;
+/** Mutually exclusive terrain heatmap layers (shared by layers.ts, HeatmapManager and the HUD). */
+export const HEATMAP_LAYER_IDS = ['crime-heatmap', 'noise-heatmap', 'price-heatmap', 'livability-heatmap'] as const;
+export type HeatmapLayerId = (typeof HEATMAP_LAYER_IDS)[number];
 /** Max RGBA alpha used by the continuous-grid heatmaps (Noise, Land prices, Livability). */
 export const HEATMAP_ALPHA = 0.68;
 
@@ -195,9 +198,9 @@ export function sampleBilinearGrid(
   const spanX = maxX - minX,
     spanZ = maxZ - minZ;
   if (!(spanX > 0) || !(spanZ > 0)) return 0;
+  if (x < minX || x > maxX || z < minZ || z > maxZ) return 0;
   const fx = ((x - minX) / spanX) * cols - 0.5,
     fz = ((z - minZ) / spanZ) * rows - 0.5;
-  if (fx < -1 || fz < -1 || fx > cols || fz > rows) return 0;
   const c0 = Math.floor(fx),
     r0 = Math.floor(fz);
   const tx = fx - c0,

@@ -597,10 +597,12 @@ const CS: Record<string, string> = {
   'Quiet areas': 'Tiché oblasti',
   'Low noise': 'Nízký hluk',
   'Very loud': 'Velmi hlasité',
-  'Strategic noise map (ZÚR), not live measurements.': 'Strategická hluková mapa (ZÚR), nejde o živá měření.',
+  'Strategic noise map, not live measurements.': 'Strategická hluková mapa, nejde o živá měření.',
+  'Noise data': 'Hluková data',
+  'Land price data': 'Data o cenách pozemků',
   'Price / m² (log)': 'Cena / m² (log)',
   'vs. city median': 'vs. medián města',
-  'CZK/m²': 'Kč/m²',
+  CZK: 'Kč',
   'Building-plot valuations, not asking prices or appraisals.':
     'Ocenění stavebních pozemků, nejde o nabídkové ceny ani odhad.',
   'Adjust weights': 'Upravit váhy',
@@ -683,6 +685,16 @@ const CRIME_CLASS_EN: Record<string, string> = {
 /** Localized label for one of the 12 baked offense classes. */
 export function crimeClassLabel(raw: string): string {
   return current === 'en' ? (CRIME_CLASS_EN[raw] ?? raw) : raw;
+}
+
+/**
+ * Land-price unit derived from `PriceData.currency`, so any city's dataset is labelled correctly:
+ * CZK → localized currency code (`Kč` in Czech, `CZK` in English) + `/m²`; other currencies verbatim.
+ */
+export function priceUnit(currency: string | undefined): string {
+  const code = (currency ?? '').trim();
+  if (!code) return '';
+  return `${code === 'CZK' ? t('CZK') : code}/m²`;
 }
 
 /** Localized city title (e.g. Living Prague -> Živá Praha in Czech). */
