@@ -199,9 +199,6 @@ setInterval(() => {
   if (past.current) past.update();
 }, 400);
 const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z));
-void overlays.load().then((any) => {
-  if (any) overlays.sync();
-});
 const crime = new CrimeHeatmap(en.scene, (x, z) => en.city.height(x, z));
 const nav = new Nav(en),
   walk = { nav, bar: new NavBar(nav) };
@@ -215,6 +212,12 @@ const app = new App(en, live, fleet, world, clock, {
   tours,
   crime,
   walk,
+});
+void overlays.load().then((any) => {
+  if (any) {
+    overlays.sync();
+    app.refreshLayers();
+  }
 });
 app.learnYears();
 app.hoods = en.city.meta.hoods;

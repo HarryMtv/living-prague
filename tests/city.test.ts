@@ -204,6 +204,21 @@ describe('files', () => {
     for (const s of [undefined, 'north', 'south', 'evergreen']) expect(ok(s)).toBe(true);
     for (const s of ['tropical', 'South', true, '']) expect(ok(s)).toBe(false);
   });
+  it('takes hidden layer ids as a list of non-empty strings and no other', () => {
+    const base = JSON.parse(readFileSync(join(ROOT, 'cities/seattle/city.json'), 'utf8')),
+      ok = (hiddenLayers: unknown) => {
+        try {
+          check({ ...base, hiddenLayers }, 'seattle');
+          return true;
+        } catch (e) {
+          expect((e as Error).message).toContain('"hiddenLayers"');
+          return false;
+        }
+      };
+    for (const h of [undefined, [], ['roads', 'art']]) expect(ok(h)).toBe(true);
+    for (const h of ['roads', null, true, 42, {}, [''], [123], ['roads', ''], ['roads', null]])
+      expect(ok(h)).toBe(false);
+  });
   it('credits the engine and the list of cities by https addresses', () => {
     for (const u of [ENGINE.repo, ENGINE.world[1]]) expect(new URL(u).protocol).toBe('https:');
   });

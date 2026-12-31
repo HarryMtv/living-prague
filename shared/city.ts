@@ -103,6 +103,8 @@ export interface City {
   newsletter?: { action: string; label: string; tag?: string; note?: string; credit?: [string, string] };
   /** false takes away the engine's own credit: "Part of Living World" under the title and in About, and "Built on Living Boston" in About */
   credit?: boolean;
+  /** layer ids hidden in the Layers panel when they have no live data (retained in LAYERS for future adapters) */
+  hiddenLayers?: string[];
 }
 
 /** The engine's own credit, which every city shows in About unless its file says `"credit": false`. */
@@ -212,6 +214,11 @@ export function check(c: any, id: string): City {
   if (c.credit !== undefined && typeof c.credit !== 'boolean') bad('"credit" is true or false');
   if (c.seasons !== undefined && !['north', 'south', 'evergreen'].includes(c.seasons))
     bad('"seasons" is "north", "south" or "evergreen"');
+  if (
+    c.hiddenLayers !== undefined &&
+    (!Array.isArray(c.hiddenLayers) || c.hiddenLayers.some((x: unknown) => typeof x !== 'string' || !x))
+  )
+    bad('"hiddenLayers" must be a list of non-empty layer ids');
   return c as City;
 }
 

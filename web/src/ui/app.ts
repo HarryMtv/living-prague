@@ -8,7 +8,7 @@ import type { Live } from '../live/store.ts';
 import type { Fleet, Track } from '../live/fleet.ts';
 import type { World } from '../live/world.ts';
 import { iconPath } from '../live/world.ts';
-import { LAYERS, layer, layerOfEntity, layerOfEvent, saveLayers } from '../live/layers.ts';
+import { LAYERS, isLayerVisible, layer, layerOfEntity, layerOfEvent, saveLayers } from '../live/layers.ts';
 import { airSpeed, altitude, areaSqFt, boatSpeed, height, METRIC, speed, temp } from '../../../shared/units.ts';
 import { ago, dayKey, fDay, fTime, fWhen, h, safeUrl, svg } from './dom.ts';
 import type { Clock } from './clock.ts';
@@ -1591,8 +1591,7 @@ export class App {
     );
   }
   private renderLayers() {
-    const cs = getLang() === 'cs',
-      gs = [...new Set(LAYERS.map((l) => l.group))];
+    const cs = getLang() === 'cs';
     const cnt = new Map<string, number>();
     for (const e of this.live.entities.values()) {
       const l = layerOfEntity(e);
@@ -1602,6 +1601,8 @@ export class App {
       const l = layerOfEvent(e);
       if (l) cnt.set(l.id, (cnt.get(l.id) ?? 0) + 1);
     }
+    const visible = LAYERS.filter((l) => isLayerVisible(l, cnt.get(l.id) ?? 0)),
+      gs = [...new Set(visible.map((l) => l.group))];
     this.drawer.replaceChildren(
       h(
         'div',
@@ -1611,13 +1612,13 @@ export class App {
           'button',
           {
             onclick: () => {
-              const any = LAYERS.some((l) => l.on);
-              for (const l of LAYERS) l.on = !any;
+              const any = visible.some((l) => l.on);
+              for (const l of visible) l.on = !any;
               this.layerChange();
               this.renderLayers();
             },
           },
-          LAYERS.some((l) => l.on) ? (cs ? 'Vypnout vše' : 'Clear') : tr('All'),
+          visible.some((l) => l.on) ? (cs ? 'Vypnout vše' : 'Clear') : tr('All'),
         ),
       ),
       ...gs.map((g) =>
@@ -1625,26 +1626,28 @@ export class App {
           'fieldset',
           {},
           h('legend', {}, tr(g)),
-          ...LAYERS.filter((l) => l.group === g).map((l) => {
-            const c = cnt.get(l.id) ?? 0,
-              avail = l.id === 'crime-heatmap' && !this.hooks.crime?.unavailable,
-              dis = !c && !l.overlay && !['traffic', 'clouds', 'radar'].includes(l.id) && !avail;
-            return h(
-              'label',
-              { class: 'ly' + (dis ? ' none' : ''), 'data-layer': l.id },
-              h('input', {
-                type: 'checkbox',
-                checked: l.on,
-                onchange: (e: Event) => {
-                  l.on = (e.target as HTMLInputElement).checked;
-                  this.layerChange();
-                },
-              }),
-              l.overlay ? h('i', { class: 'sw', style: `--c:${l.color}` }) : svg(iconPath(l.icon), 17),
-              h('span', {}, tr(l.name), l.note ? h('em', {}, tr(l.note)) : null),
-              h('b', {}, c ? c.toLocaleString(uiLocale()) : ''),
-            );
-          }),
+          ...visible
+            .filter((l) => l.group === g)
+            .map((l) => {
+              const c = cnt.get(l.id) ?? 0,
+                avail = l.id === 'crime-heatmap' && !this.hooks.crime?.unavailable,
+                dis = !c && !l.overlay && !['traffic', 'clouds', 'radar'].includes(l.id) && !avail;
+              return h(
+                'label',
+                { class: 'ly' + (dis ? ' none' : ''), 'data-layer': l.id },
+                h('input', {
+                  type: 'checkbox',
+                  checked: l.on,
+                  onchange: (e: Event) => {
+                    l.on = (e.target as HTMLInputElement).checked;
+                    this.layerChange();
+                  },
+                }),
+                l.overlay ? h('i', { class: 'sw', style: `--c:${l.color}` }) : svg(iconPath(l.icon), 17),
+                h('span', {}, tr(l.name), l.note ? h('em', {}, tr(l.note)) : null),
+                h('b', {}, c ? c.toLocaleString(uiLocale()) : ''),
+              );
+            }),
         ),
       ),
       h(
@@ -1660,6 +1663,10 @@ export class App {
         }),
       ),
     );
+  }
+  /** Redraw the Layers drawer when baked overlays add new layers while it is open. */
+  refreshLayers() {
+    if (this.open === 'layers') this.renderLayers();
   }
   labelsOn: () => boolean = () => true;
   setLabels: (v: boolean) => void = () => {};

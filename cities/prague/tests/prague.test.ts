@@ -15,6 +15,8 @@ import { parseDepartures, routeColor } from '../adapters/transit/_predictions.ts
 import { radarTile, wmo } from '../adapters/env/weather.ts';
 import { RULES } from '../rules.ts';
 import { agoPhrase, cityTitle, getLang, searchHint, setLang, t as tr, uiLocale } from '../../../web/src/ui/i18n.ts';
+import { LAYERS, isLayerVisible, type Layer } from '../../../web/src/live/layers.ts';
+import { CITY } from '../../../shared/city.ts';
 
 describe('Prague config & assets', () => {
   it('uses metric units, Europe/Prague timezone and LKPR airport', () => {
@@ -303,6 +305,85 @@ describe.skipIf(!existsSync(city + '/meta.json') || tilesCity() !== 'prague')('b
     }
     expect(inside).toBeGreaterThan(20);
     expect(matched / inside).toBeGreaterThan(0.5);
+  });
+});
+
+describe('layer visibility (hiddenLayers)', () => {
+  const make = (o: Partial<Layer> & { id: string }): Layer => ({
+    name: o.id,
+    group: 'Streets',
+    on: false,
+    icon: 'dot',
+    color: '#000000',
+    far: 0,
+    ...o,
+  });
+  const hidden = new Set(['roads']);
+
+  it('hides a hidden layer when it has no live items', () => {
+    expect(isLayerVisible(make({ id: 'roads' }), 0, hidden)).toBe(false);
+    expect(isLayerVisible(make({ id: 'roads' }), -1, hidden)).toBe(false);
+    expect(isLayerVisible(make({ id: 'roads', overlay: '' }), 0, hidden)).toBe(false);
+  });
+
+  it('shows a hidden layer when it has live items', () => {
+    expect(isLayerVisible(make({ id: 'roads' }), 1, hidden)).toBe(true);
+    expect(isLayerVisible(make({ id: 'roads' }), 3, hidden)).toBe(true);
+  });
+
+  it('shows a hidden overlay layer even when it has no live items', () => {
+    expect(isLayerVisible(make({ id: 'o:tunnels', overlay: 'tunnels' }), 0, new Set(['o:tunnels']))).toBe(true);
+  });
+
+  it('shows a non-hidden layer even when it has no live items', () => {
+    expect(isLayerVisible(make({ id: 'rail' }), 0, hidden)).toBe(true);
+  });
+
+  it('shows every layer when no hidden list is configured', () => {
+    expect(LAYERS.every((l) => isLayerVisible(l, 0, new Set()))).toBe(true);
+  });
+});
+
+describe('Prague hidden layers', () => {
+  const ACTIVE = [
+    'rail',
+    'commuter',
+    'bus',
+    'air',
+    'sea',
+    'traffic',
+    'stations',
+    'transitalerts',
+    'buoys',
+    'sky',
+    'weatheralerts',
+    'clouds',
+    'radar',
+    'construction',
+    'bikes',
+    'ev',
+    'counters',
+    'sports',
+    'venues',
+    'crime-heatmap',
+    'wildlife',
+    'air-sensors',
+    'infra',
+  ];
+
+  it('lists 15 unique known ids and hides exactly the unsupported layers', () => {
+    const hidden = CITY.hiddenLayers ?? [];
+    expect(hidden).toHaveLength(15);
+    expect(new Set(hidden).size).toBe(hidden.length);
+    const ids = new Set(LAYERS.map((l) => l.id));
+    expect(hidden.filter((id) => !ids.has(id))).toEqual([]);
+    expect(hidden.filter((id) => ACTIVE.includes(id))).toEqual([]);
+    expect(
+      LAYERS.filter((l) => isLayerVisible(l, 0))
+        .map((l) => l.id)
+        .sort(),
+    ).toEqual([...ACTIVE].sort());
+    expect(LAYERS.every((l) => isLayerVisible(l, 1))).toBe(true);
   });
 });
 

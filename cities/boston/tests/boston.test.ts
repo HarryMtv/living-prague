@@ -10,6 +10,8 @@ import { decodeHeight } from '../../../web/src/engine/codec.ts';
 import { Intelligence } from '../../../server/src/intel/engine.ts';
 import { Store } from '../../../server/src/core/store.ts';
 import type { CityEvent, Entity } from '../../../shared/model.ts';
+import { CITY } from '../../../shared/city.ts';
+import { LAYERS, isLayerVisible } from '../../../web/src/live/layers.ts';
 import { RULES } from '../rules.ts';
 
 // What is true of Boston in particular. The tests every city must pass are in tests/.
@@ -189,4 +191,9 @@ describe('the words about Boston', () => {
       expect(readme.includes(`**${d}**`)).toBe(true);
     },
   );
+  it('omits hiddenLayers and shows all 38 layers even with zero live items', () => {
+    expect(CITY.hiddenLayers).toBeUndefined();
+    expect(LAYERS).toHaveLength(38);
+    expect(LAYERS.every((l) => isLayerVisible(l, 0))).toBe(true);
+  });
 });
