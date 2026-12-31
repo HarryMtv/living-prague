@@ -191,9 +191,9 @@ describe('the words about Boston', () => {
       expect(readme.includes(`**${d}**`)).toBe(true);
     },
   );
-  it('omits hiddenLayers and shows all 38 layers even with zero live items', () => {
+  it('omits hiddenLayers and shows all 41 layers even with zero live items', () => {
     expect(CITY.hiddenLayers).toBeUndefined();
-    expect(LAYERS).toHaveLength(38);
+    expect(LAYERS).toHaveLength(41);
     expect(LAYERS.every((l) => isLayerVisible(l, 0))).toBe(true);
   });
 });
