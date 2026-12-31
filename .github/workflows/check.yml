@@ -32,25 +32,26 @@ jobs:
         city: ${{ fromJSON(needs.cities.outputs.list) }}
         node: [22]
         include:
-          # the oldest Node the build tools accept (Vite needs 20.19)
+          # the oldest Node the build tools accept (vite-plus 1.x needs ^22.18, vp staged needs 22.22.1)
           - city: prague
-            node: '20.19'
+            node: '22.22.1'
     env:
       CITY: ${{ matrix.city }}
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
-          cache: npm
-      - run: npm ci
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Types
-        run: npm run typecheck
+        run: pnpm run typecheck
       - name: Tests (the engine's, and this city's)
-        run: npm test
+        run: pnpm test
       - name: Build the page
-        run: npm run build
+        run: pnpm run build
       - name: The page carries this city's name
         run: |
           title=$(node -p "require('./cities/$CITY/city.json').title")

@@ -4,14 +4,15 @@
   "version": "0.1.0",
   "type": "module",
   "description": "A miniature Prague that runs on the real city's data.",
+  "packageManager": "pnpm@11.29.1",
   "engines": {
-    "node": "^20.19.0 || >=22.12.0"
+    "node": "^22.22.1 || ^24.11.0 || >=26.0.0"
   },
   "scripts": {
     "dev": "concurrently -k -n server,web \"tsx watch --clear-screen=false server/src/main.ts\" \"vite --config web/vite.config.ts\"",
     "dev:server": "tsx watch --clear-screen=false server/src/main.ts",
     "dev:web": "vite --config web/vite.config.ts",
-    "build": "tsc --noEmit -p tsconfig.json && vite build --config web/vite.config.ts",
+    "build": "pnpm run typecheck && vite build --config web/vite.config.ts",
     "start": "NODE_ENV=production tsx server/src/main.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
