@@ -2,8 +2,8 @@ import { Tours } from './live/tours.ts';
 import { Future } from './live/future.ts';
 import { PastMaps } from './live/pastmaps.ts';
 import { Overlays } from './live/overlays.ts';
-import { CrimeHeatmap } from './live/crime.ts';
-import { CrimeBar } from './ui/crimebar.ts';
+import { HeatmapManager } from './live/heatmaps.ts';
+import { HeatmapBar } from './ui/heatmapbar.ts';
 import { Nav } from './live/nav.ts';
 import { NavBar } from './ui/navbar.ts';
 import './style.css';
@@ -199,7 +199,7 @@ setInterval(() => {
   if (past.current) past.update();
 }, 400);
 const overlays = new Overlays(en.scene, (x, z) => en.city.height(x, z));
-const crime = new CrimeHeatmap(en.scene, (x, z) => en.city.height(x, z));
+const heatmaps = new HeatmapManager(en.scene, (x, z) => en.city.height(x, z));
 const nav = new Nav(en),
   walk = { nav, bar: new NavBar(nav) };
 const app = new App(en, live, fleet, world, clock, {
@@ -210,7 +210,7 @@ const app = new App(en, live, fleet, world, clock, {
   past,
   future,
   tours,
-  crime,
+  heatmaps,
   walk,
 });
 void overlays.load().then((any) => {
@@ -230,12 +230,12 @@ app.setLabels = (v) => {
     /* ignore */
   }
 };
-const crimeBar = new CrimeBar(crime);
-crime.onChange = () => {
-  crimeBar.update();
-  app.onCrimeChange();
+const heatmapBar = new HeatmapBar(heatmaps);
+heatmaps.onChange = () => {
+  heatmapBar.update();
+  app.onHeatmapChange();
 };
-void crime.sync();
+void heatmaps.sync();
 fetch('/api/sources', { priority: 'low' })
   .then((r) => r.json())
   .then((l) => app.setNames(l))
@@ -576,11 +576,11 @@ canvas.addEventListener('click', (e) => {
     app.select({ t: 'building', id: b.id, name: b.name, x: b.x, z: b.z, top: b.top, base: b.base });
     return;
   }
-  if (crime.shown) {
+  if (heatmaps.shown) {
     const g = en.city.ground(en.rig.ray(e.clientX, e.clientY));
-    const hit = g ? crime.pick(g.x, g.z) : null;
+    const hit = g ? heatmaps.pick(g.x, g.z) : null;
     if (hit) {
-      app.select({ t: 'crime', cellIdx: hit.cellIdx, x: hit.x, z: hit.z });
+      app.select({ t: 'heatmap', pick: hit, x: hit.x, z: hit.z });
       return;
     }
   }
@@ -610,4 +610,4 @@ canvas.addEventListener('webglcontextlost', (e) => {
   setTimeout(() => location.reload(), 1200);
 });
 en.start();
-(window as any).lb = { e: en, U, live, fleet, world, app, clock, labels, weather, nav, crime, crimeBar };
+(window as any).lb = { e: en, U, live, fleet, world, app, clock, labels, weather, nav, heatmaps, heatmapBar };

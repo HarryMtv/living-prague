@@ -264,7 +264,9 @@ function file(req: IncomingMessage, res: ServerResponse, u: URL) {
         rel === 'city/years/meta.json' ||
         rel === 'city/tours/tours.json' ||
         rel === 'city/landmarks/manifest.json' ||
-        rel === 'city/crime/data.json';
+        rel === 'city/crime/data.json' ||
+        rel === 'city/noise/data.json' ||
+        rel === 'city/prices/data.json';
       const versioned = !revalidate && (rel.startsWith('assets/') || (city && u.searchParams.has('v')));
       const head: Record<string, string> = {
         ...SECURITY,

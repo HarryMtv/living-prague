@@ -159,5 +159,51 @@
       "result": "Baked 2,616 cells across Prague with ČSÚ SLDB 2021 population joined via ZSJ polygons and 1 km grid fallback"
     },
     "limitations": "Aggregated statistical overview; incident coordinates are anonymized grid centroids and the data is not a live emergency feed."
+  },
+  {
+    "id": "prague-noise-heatmap",
+    "name": "Prague Noise Map (IPR Praha strategic noise map, ZÚR 2011)",
+    "provider": "IPR Praha (Geoportál Praha)",
+    "category": "geodata",
+    "docs": "https://geoportalpraha.cz/cs/data/otevrena-data/seznam",
+    "endpoint": "https://gp-dc.iprpraha.cz/arcgis/rest/services/app_limity_v2/hluk_ovzdusi/MapServer",
+    "dataType": "Static baked 200 m grid JSON (/city/noise/data.json) from MapServer layers 14/15 (day/night dB bands), 5 (Ruzyně airport noise zones) and 6 (quiet areas)",
+    "coverage": "Greater Prague (200 m grid; day/night band midpoints dB + airport/quiet zone flags)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "bake-time only (tracked static JSON, no live polling)",
+    "updateFrequency": "manual re-bake when IPR Praha publishes a new strategic noise map",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (IPR Praha)",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-31",
+      "result": "Baked 203×146 grid (12,284 day / 12,077 night cells, 1,158 airport-zone and 2,317 quiet-area cells) with embedded Vltava water mask"
+    },
+    "limitations": "Published strategic noise map (Stav 2011, ZÚR), not live measurements; rounded band midpoints and 200 m cell resolution."
+  },
+  {
+    "id": "prague-price-heatmap",
+    "name": "Prague Land Price Map (IPR Praha Cenová mapa stavebních pozemků, 2021)",
+    "provider": "IPR Praha (Cenová mapa) via public ArcGIS Online mirror",
+    "category": "geodata",
+    "docs": "https://geoportalpraha.cz/cs/data/otevrena-data/seznam",
+    "endpoint": "https://services1.arcgis.com/LPm07959azIAvFRD/arcgis/rest/services/JSTM_Cenova_mapa/FeatureServer/0",
+    "dataType": "Static baked 200 m grid JSON (/city/prices/data.json) of building-plot valuations CZK/m² with p05–p98 percentiles",
+    "coverage": "Greater Prague (6,607 valued building plots -> 3,979 valued 200 m cells, 2021 edition)",
+    "auth": "none",
+    "pricing": "free",
+    "rateLimit": "bake-time only (tracked static JSON, no live polling)",
+    "updateFrequency": "manual re-bake via prices.py --input <official geojson|gpkg|zip export>",
+    "observedLatency": null,
+    "license": "CC BY 4.0 (IPR Praha); 2021 SED_CenovaMapa_p public ArcGIS Online mirror",
+    "class": "static",
+    "status": "baked",
+    "tested": {
+      "at": "2026-12-31",
+      "result": "Baked 154×127 grid (3,979 valued cells), p05=2,000 / p50=7,720 / p98=30,610 CZK/m² with embedded Vltava water mask"
+    },
+    "limitations": "Official building-plot valuations, not asking prices or appraisals; average of plots per 200 m cell; third-party 2021 mirror should be replaced via --input when a newer official export is available."
   }
 ]

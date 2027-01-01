@@ -1546,8 +1546,8 @@ body.bare #camhint {
     padding: 6px 10px;
   }
 }
-/* safety heatmap filter bar (top-left under .mast) and cell card */
-#crimebar {
+/* heatmap filter bar (top-left under .mast) and inspection cards */
+#heatmapbar {
   position: absolute;
   left: 24px;
   top: 124px;
@@ -1562,13 +1562,13 @@ body.bare #camhint {
   box-shadow: 0 8px 24px #0006;
   overflow-wrap: anywhere;
 }
-#crimebar .crime-head {
+#heatmapbar .hm-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
-#crimebar .crime-toggle {
+#heatmapbar .hm-toggle {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -1577,16 +1577,20 @@ body.bare #camhint {
   color: var(--ink);
   min-width: 0;
 }
-#crimebar .crime-toggle svg {
+#heatmapbar .hm-toggle svg {
   color: var(--acc);
   flex: none;
 }
-#crimebar .crime-toggle span {
+#heatmapbar .hm-icon {
+  display: inline-flex;
+  flex: none;
+}
+#heatmapbar .hm-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#crimebar .crime-close {
+#heatmapbar .hm-close {
   width: 24px;
   height: 24px;
   display: grid;
@@ -1595,28 +1599,37 @@ body.bare #camhint {
   color: var(--faint);
   flex: none;
 }
-#crimebar .crime-close:hover {
+#heatmapbar .hm-close:hover {
   color: var(--ink);
 }
-#crimebar.collapsed {
+#heatmapbar.collapsed {
   width: auto;
   max-width: min(240px, calc(100vw - 24px));
   padding: 7px 9px;
 }
-#crimebar.collapsed .crime-body {
+#heatmapbar.collapsed .hm-body {
   display: none;
 }
-#crimebar .crime-body {
+#heatmapbar .hm-body {
   margin-top: 9px;
   display: grid;
   gap: 8px;
 }
-#crimebar .crime-pills {
+#heatmapbar .hm-sec {
+  display: grid;
+  gap: 8px;
+}
+#heatmapbar .hm-sec[hidden],
+#heatmapbar .hm-classes[hidden],
+#heatmapbar .hm-sliders[hidden] {
+  display: none;
+}
+#heatmapbar .hm-pills {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
 }
-#crimebar .crime-pills button {
+#heatmapbar .hm-pills button {
   padding: 4px 8px;
   border-radius: 7px;
   background: #f2eee512;
@@ -1626,14 +1639,14 @@ body.bare #camhint {
   max-width: 100%;
   text-align: left;
 }
-#crimebar .crime-pills button:hover {
+#heatmapbar .hm-pills button:hover {
   background: #f2eee522;
 }
-#crimebar .crime-pills button.on {
+#heatmapbar .hm-pills button.on {
   background: var(--acc);
   color: #1b1712;
 }
-#crimebar .crime-catbtn {
+#heatmapbar .hm-catbtn {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1644,10 +1657,10 @@ body.bare #camhint {
   color: #f2eee5d0;
   font-size: 12px;
 }
-#crimebar .crime-catbtn:hover {
+#heatmapbar .hm-catbtn:hover {
   background: #f2eee522;
 }
-#crimebar .crime-catbtn i {
+#heatmapbar .hm-catbtn i {
   width: 6px;
   height: 6px;
   border: solid currentColor;
@@ -1656,10 +1669,10 @@ body.bare #camhint {
   transition: transform 0.15s;
   margin-right: 3px;
 }
-#crimebar .crime-catbtn[aria-expanded='true'] i {
+#heatmapbar .hm-catbtn[aria-expanded='true'] i {
   transform: rotate(225deg) translate(-1px, -1px);
 }
-#crimebar .crime-classes {
+#heatmapbar .hm-classes {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 2px 8px;
@@ -1668,7 +1681,7 @@ body.bare #camhint {
   overflow-y: auto;
   scrollbar-width: thin;
 }
-#crimebar .crime-cl {
+#heatmapbar .hm-cl {
   display: flex;
   align-items: flex-start;
   gap: 5px;
@@ -1678,7 +1691,7 @@ body.bare #camhint {
   line-height: 1.25;
   min-width: 0;
 }
-#crimebar .crime-cl input {
+#heatmapbar .hm-cl input {
   appearance: none;
   flex: none;
   width: 12px;
@@ -1690,11 +1703,11 @@ body.bare #camhint {
   position: relative;
   cursor: pointer;
 }
-#crimebar .crime-cl input:checked {
+#heatmapbar .hm-cl input:checked {
   background: var(--acc);
   border-color: var(--acc);
 }
-#crimebar .crime-cl input:checked:after {
+#heatmapbar .hm-cl input:checked:after {
   content: '';
   position: absolute;
   left: 3px;
@@ -1705,47 +1718,87 @@ body.bare #camhint {
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg);
 }
-#crimebar .crime-cl span {
+#heatmapbar .hm-cl span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-#crimebar .crime-legend {
+#heatmapbar .hm-sliders {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+#heatmapbar .hm-slider {
+  display: grid;
+  gap: 2px;
+}
+#heatmapbar .hm-slider-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #f2eee5d0;
+}
+#heatmapbar .hm-slider-top b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#heatmapbar .hm-slider input[type='range'] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--acc);
+  cursor: pointer;
+}
+#heatmapbar .hm-slider.hm-disabled {
+  opacity: 0.55;
+}
+#heatmapbar .hm-slider.hm-disabled input[type='range'] {
+  cursor: default;
+}
+#heatmapbar .hm-legend {
   display: grid;
   gap: 3px;
 }
-#crimebar .crime-ramp {
+#heatmapbar .hm-ramp {
   display: block;
   height: 8px;
   border-radius: 5px;
 }
-#crimebar .crime-ends {
+#heatmapbar .hm-ends {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
   font-size: 10.5px;
   color: var(--faint);
 }
-#crimebar .crime-cap,
-#crimebar .crime-note {
+#heatmapbar .hm-ends span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#heatmapbar .hm-ends span:last-child {
+  text-align: right;
+}
+#heatmapbar .hm-cap,
+#heatmapbar .hm-note {
   font-size: 10.5px;
   line-height: 1.35;
   color: var(--faint);
 }
-body.ambient #crimebar,
-body.bare #crimebar {
+body.ambient #heatmapbar,
+body.bare #heatmapbar {
   display: none;
 }
 @media (max-width: 760px) {
-  #crimebar {
+  #heatmapbar {
     left: 12px;
     top: 164px;
     width: min(298px, calc(100vw - 24px));
   }
-  #crimebar.collapsed {
+  #heatmapbar.collapsed {
     width: auto;
     max-width: calc(100vw - 24px);
   }
-  body:has(.drawer:not([hidden])) #crimebar,
-  body.walking #crimebar {
+  body:has(.drawer:not([hidden])) #heatmapbar,
+  body.walking #heatmapbar {
     display: none;
   }
 }
@@ -1805,4 +1858,76 @@ body.bare #crimebar {
   height: 100%;
   border-radius: 99px;
   background: linear-gradient(90deg, #2ba89e, #e5c95c, #ee7a2d, #d9343a);
+}
+
+.hm-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 8px;
+}
+.hm-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font: 600 10.5px var(--ui);
+  letter-spacing: 0.01em;
+}
+.hm-badge.airport {
+  background: #7c5ce62e;
+  color: #c3b3ff;
+}
+.hm-badge.quiet {
+  background: #34c7852e;
+  color: #8fe0bc;
+}
+.hm-factors {
+  display: grid;
+  gap: 9px;
+  margin-top: 8px;
+}
+.hm-factor-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  align-items: baseline;
+}
+.hm-factor-top span {
+  color: var(--dim);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hm-factor-top em {
+  font-style: normal;
+  color: var(--faint);
+  font-size: 10.5px;
+}
+.hm-factor-top b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hm-factor > i {
+  display: block;
+  height: 4px;
+  border-radius: 99px;
+  background: #f2eee514;
+  margin-top: 3px;
+  overflow: hidden;
+}
+.hm-factor > i > em {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #c95248, #e5a94c, #7bc47f, #26a68d);
+}
+.hm-factor-sub {
+  font-size: 10.5px;
+  line-height: 1.3;
+  color: var(--faint);
+  margin-top: 2px;
+}
+.hm-factor.hm-missing {
+  opacity: 0.7;
 }

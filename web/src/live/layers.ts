@@ -1,5 +1,6 @@
 import { CITY } from '../../../shared/city.ts';
 import type { CityEvent, Entity, EntityKind, EventKind } from '../../../shared/model.ts';
+import { HEATMAP_LAYER_IDS } from './heatmap-common.ts';
 
 /** What can be switched on and off. Anything not listed here still exists in search and the feed. */
 export interface Layer {
@@ -365,6 +366,36 @@ export const LAYERS: Layer[] = [
     note: 'historical',
   },
   {
+    id: 'noise-heatmap',
+    name: 'Noise map',
+    group: 'City life',
+    on: false,
+    icon: 'sound',
+    color: '#e0a526',
+    far: 99,
+    note: 'historical',
+  },
+  {
+    id: 'price-heatmap',
+    name: 'Land prices',
+    group: 'City life',
+    on: false,
+    icon: 'coins',
+    color: '#4a9a6a',
+    far: 99,
+    note: 'historical',
+  },
+  {
+    id: 'livability-heatmap',
+    name: 'Livability index',
+    group: 'City life',
+    on: false,
+    icon: 'spark',
+    color: '#2ba89e',
+    far: 99,
+    note: 'historical',
+  },
+  {
     id: 'wildlife',
     name: 'Wildlife sightings',
     group: 'Nature',
@@ -447,3 +478,11 @@ export const saveLayers = () => {
     /* ignore */
   }
 };
+const HEATMAP_IDS = new Set<string>(HEATMAP_LAYER_IDS);
+/**
+ * Apply the Layers drawer All/Clear button to the visible layers: Clear turns every visible layer off
+ * (including an active heatmap); All turns live feeds on but skips the mutually exclusive heatmaps.
+ */
+export function setAllVisibleLayers(visible: Layer[], anyOn: boolean): void {
+  for (const l of visible) l.on = anyOn ? false : !HEATMAP_IDS.has(l.id);
+}

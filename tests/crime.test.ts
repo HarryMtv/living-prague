@@ -84,8 +84,13 @@ describe('crime presets & masks', () => {
       ),
     ).toBe('custom');
     expect(detectPreset([])).toBe('custom');
-    expect(detectPreset([true, false])).toBe('custom');
-    expect(detectPreset(Array(14).fill(true))).toBe('custom');
+    expect(detectPreset([true, false])).toBe('minor');
+    expect(detectPreset([false, true])).toBe('serious');
+    expect(detectPreset([false, false, true])).toBe('custom');
+    expect(detectPreset(Array(14).fill(true))).toBe('all');
+    expect(presetMask('all', 14).every(Boolean)).toBe(true);
+    expect(detectPreset(presetMask('serious', 8))).toBe('serious');
+    expect(detectPreset(presetMask('all', 5))).toBe('all');
   });
 });
 

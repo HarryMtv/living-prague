@@ -33,4 +33,9 @@ npx tsx $P/years.ts "$OUT"
 # safety heatmap (Policie ČR monthly grid + ČSÚ SLDB 2021 population): only when a local CSV is supplied
 CSV=${CRIME_CSV:-$ROOT/docs/kriminalita_praha_bunky_mesice.csv}
 if [ -s "$CSV" ]; then python3 "$P/crime.py" --csv "$CSV" --out "$C/static/city/crime/data.json"; fi
+# noise map (IPR Praha ZÚR 2011) & land prices (IPR Praha Cenová mapa): optional, network, never fatal
+if [ "${BAKE_HEATMAPS:-0}" = "1" ]; then
+  python3 "$P/noise.py" --out "$C/static/city/noise/data.json" || echo "noise.py: skipped (network or upstream unavailable)" >&2
+  python3 "$P/prices.py" --out "$C/static/city/prices/data.json" || echo "prices.py: skipped (network or upstream unavailable)" >&2
+fi
 echo "$CITY baked with IPR Praha 3D buildings into $OUT"

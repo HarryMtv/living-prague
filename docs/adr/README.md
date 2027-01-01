@@ -15,6 +15,7 @@ This folder records non-obvious architectural decisions, engine constraints, dat
 | [007](007-glb-landmarks-facade-atlas-and-building-grounding.md) | GLB Landmarks, Prague Facade Atlas & Building Grounding | `Landmarks` GLB loader + custom `U` shader wrapper, `cutoutTile` OBB/named cuts, `blob:` CSP for embedded textures, VRAM eviction, `uFacade` mipmapped atlas + `textureGrad`, `tile.worker.ts` `groundFloatingBuildings` + slope skirt |
 | [008](008-crime-safety-heatmap-layer.md) | Crime Safety Heatmap Layer, ČSÚ SLDB 2021 Population Join & Static `/city/` Fallback | Terrain-draped heatmap mesh (`renderOrder = 3`, `COMMON_FRAG`), `flipY = false` 512×512 `DataTexture`, pure rasterizer (`log1p`/`p98`), lazy loading + silent 404, ČSÚ ArcGIS ZSJ/grid population join, tracked static `/city/` asset serving |
 | [009](009-vite-plus-and-pnpm.md) | Vite+ Toolchain (`vite-plus@1.12.0`) and pnpm | Single root `vite.config.ts`, Node 22.22.1+, pnpm lockfile, `vp staged` pre-commit hook, five disabled Oxlint rules and toolchain pitfalls |
+| [010](010-multi-heatmap-layers-and-livability.md) | Multi-Heatmap Layers (Noise, Land Prices, Livability) on One Shared Surface | Shared `HeatmapSurface` + `HeatmapManager` mutual exclusion, dense 200 m noise/price grids with water masks, livability comfort blending, `#heatmapbar`, stdlib bakers |
 
 ## When to Add a New ADR
 

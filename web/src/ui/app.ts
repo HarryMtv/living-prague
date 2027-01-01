@@ -8,7 +8,15 @@ import type { Live } from '../live/store.ts';
 import type { Fleet, Track } from '../live/fleet.ts';
 import type { World } from '../live/world.ts';
 import { iconPath } from '../live/world.ts';
-import { LAYERS, isLayerVisible, layer, layerOfEntity, layerOfEvent, saveLayers } from '../live/layers.ts';
+import {
+  LAYERS,
+  isLayerVisible,
+  layer,
+  layerOfEntity,
+  layerOfEvent,
+  saveLayers,
+  setAllVisibleLayers,
+} from '../live/layers.ts';
 import { airSpeed, altitude, areaSqFt, boatSpeed, height, METRIC, speed, temp } from '../../../shared/units.ts';
 import { ago, dayKey, fDay, fTime, fWhen, h, safeUrl, svg } from './dom.ts';
 import type { Clock } from './clock.ts';
@@ -19,8 +27,11 @@ import { recordOf, type BuildingRecord, type RecordsMeta } from '../live/records
 import type { PastMaps } from '../live/pastmaps.ts';
 import type { Future } from '../live/future.ts';
 import type { Tours } from '../live/tours.ts';
-import type { CrimeHeatmap } from '../live/crime.ts';
-import { cellMetrics, cellPercentile, crimePeriod, crimeTrend } from '../live/crime-math.ts';
+import { HEATMAP_LAYER_IDS, type HeatmapLayerId, type HeatmapManager, type HeatmapPick } from '../live/heatmaps.ts';
+import { cellMetrics, cellPercentile, crimePeriod, crimeTrend, presetMask } from '../live/crime-math.ts';
+import { noiseLevelForMode } from '../live/noise-math.ts';
+import { priceDeltaLabel, priceDeltaPct } from '../live/prices-math.ts';
+import { normalizedWeights, type LivabilityFactor } from '../live/livability-math.ts';
 import {
   aboutFormNote,
   aboutGettingAround,
@@ -33,6 +44,7 @@ import {
   crimeClassLabel,
   getLang,
   onLang,
+  priceUnit,
   searchHint,
   setLang,
   t as tr,
@@ -105,7 +117,7 @@ type Sel =
       /** the last stop of a tour */ end?: boolean;
     }
   | { t: 'obs'; id: string }
-  | { t: 'crime'; cellIdx: number; x: number; z: number };
+  | { t: 'heatmap'; pick: HeatmapPick; x: number; z: number };
 const BASIS: Record<string, string> = {
   observed: 'Observed',
   estimated: 'Estimated',
@@ -145,6 +157,7 @@ const get = (k: string, d: any) => {
       /* private mode */
     }
   };
+const fmtNumPrice = (v: number, d = 0) => v.toLocaleString(uiLocale(), { maximumFractionDigits: d });
 
 export class App {
   root = document.getElementById('ui')!;
@@ -186,7 +199,7 @@ export class App {
       past?: PastMaps;
       future?: Future;
       tours?: Tours;
-      crime?: CrimeHeatmap;
+      heatmaps?: HeatmapManager;
       walk?: { nav: Nav; bar: NavBar };
     },
   ) {
@@ -560,7 +573,7 @@ export class App {
     this.sel = s;
     this.fleet.selected = s?.t === 'entity' ? s.id : null;
     this.world.selected = s && (s.t === 'entity' || s.t === 'event') ? s.id : null;
-    this.hooks.crime?.highlight(s?.t === 'crime' ? s.cellIdx : null);
+    this.hooks.heatmaps?.highlight(s?.t === 'heatmap' ? s.pick : null);
     this.world.invalidate();
     this.lastPanel = '';
     if (!s) {
@@ -612,7 +625,7 @@ export class App {
       if (!e || MOVING.has(e.kind as any)) return null;
       name = e.label;
     } else if (s.t === 'event') name = this.live.events.get(s.id)?.title ?? '';
-    else if (s.t === 'obs' || s.t === 'crime') return null;
+    else if (s.t === 'obs' || s.t === 'heatmap') return null;
     else name = s.name;
     const p = this.where(s),
       b = p ? bar.button(p[0], p[1], name || tr('Destination ahead')) : null;
@@ -674,7 +687,7 @@ export class App {
     this.refreshPanel(true);
   }
   tick(now: number) {
-    if (this.sel?.t !== 'crime' && now - this.panelT > 900) {
+    if (this.sel?.t !== 'heatmap' && now - this.panelT > 900) {
       this.panelT = now;
       this.refreshPanel(false);
     }
@@ -712,8 +725,8 @@ export class App {
         return;
       }
       body = this.obs(o);
-    } else if (s.t === 'crime') {
-      const b = this.crimeCard(s);
+    } else if (s.t === 'heatmap') {
+      const b = this.heatmapCard(s);
       if (!b) {
         this.select(null);
         return;
@@ -1308,7 +1321,7 @@ export class App {
   }
   private async extra(s: Sel) {
     const p = this.where(s);
-    if (!p || s.t === 'obs' || s.t === 'crime') return;
+    if (!p || s.t === 'obs' || s.t === 'heatmap') return;
     const box = h('div', { class: 'async' });
     this.panel.append(box);
     if (s.t === 'building' && s.id && !s.rec)
@@ -1612,8 +1625,10 @@ export class App {
           'button',
           {
             onclick: () => {
-              const any = visible.some((l) => l.on);
-              for (const l of visible) l.on = !any;
+              setAllVisibleLayers(
+                visible,
+                visible.some((l) => l.on),
+              );
               this.layerChange();
               this.renderLayers();
             },
@@ -1630,7 +1645,8 @@ export class App {
             .filter((l) => l.group === g)
             .map((l) => {
               const c = cnt.get(l.id) ?? 0,
-                avail = l.id === 'crime-heatmap' && !this.hooks.crime?.unavailable,
+                isHeat = (HEATMAP_LAYER_IDS as readonly string[]).includes(l.id),
+                avail = isHeat ? !this.hooks.heatmaps?.isUnavailable(l.id) : false,
                 dis = !c && !l.overlay && !['traffic', 'clouds', 'radar'].includes(l.id) && !avail;
               return h(
                 'label',
@@ -1638,9 +1654,19 @@ export class App {
                 h('input', {
                   type: 'checkbox',
                   checked: l.on,
+                  disabled: isHeat && !!this.hooks.heatmaps?.isUnavailable(l.id),
                   onchange: (e: Event) => {
-                    l.on = (e.target as HTMLInputElement).checked;
-                    this.layerChange();
+                    const checked = (e.target as HTMLInputElement).checked;
+                    if (isHeat && this.hooks.heatmaps) {
+                      this.hooks.heatmaps.toggle(l.id as HeatmapLayerId, checked);
+                      this.world.invalidate();
+                      this.hooks.radar();
+                      this.hooks.overlays?.();
+                      this.renderFeed();
+                    } else {
+                      l.on = checked;
+                      this.layerChange();
+                    }
                   },
                 }),
                 l.overlay ? h('i', { class: 'sw', style: `--c:${l.color}` }) : svg(iconPath(l.icon), 17),
@@ -1675,37 +1701,66 @@ export class App {
     this.world.invalidate();
     this.hooks.radar();
     this.hooks.overlays?.();
-    void this.hooks.crime?.sync();
+    void this.hooks.heatmaps?.sync();
     this.renderFeed();
   }
-  /** Called by the crime layer whenever its state, metric or filter mask changes: refresh or close the open cell card. */
-  onCrimeChange() {
-    const c = this.hooks.crime;
-    if (this.open === 'layers') {
-      const row = this.drawer.querySelector('label.ly[data-layer="crime-heatmap"]') as HTMLElement | null;
-      const cb = row?.querySelector('input') as HTMLInputElement | null | undefined;
-      const shouldDim = !!c?.unavailable;
-      if (row && cb && (cb.checked !== layer('crime-heatmap').on || row.classList.contains('none') !== shouldDim))
-        this.renderLayers();
-    }
-    if (this.sel?.t !== 'crime') return;
-    if (!c || !c.shown || !c.data || !c.data.cells[this.sel.cellIdx]) {
+  /** Called by the heatmap coordinator whenever the active layer, data or settings change. */
+  onHeatmapChange() {
+    const h = this.hooks.heatmaps;
+    this.syncHeatmapRows();
+    if (this.sel?.t !== 'heatmap') return;
+    const s = this.sel;
+    if (!h || !h.shown || h.active !== s.pick.layer) {
       this.select(null);
       return;
     }
+    const np = h.pick(s.x, s.z);
+    if (!np) {
+      this.select(null);
+      return;
+    }
+    s.pick = np;
+    h.highlight(np);
     this.lastPanel = '';
     this.refreshPanel(true);
   }
+  private syncHeatmapRows() {
+    if (this.open !== 'layers') return;
+    for (const id of HEATMAP_LAYER_IDS) {
+      const row = this.drawer.querySelector(`label.ly[data-layer="${id}"]`) as HTMLElement | null;
+      if (!row) continue;
+      const cb = row.querySelector('input') as HTMLInputElement | null;
+      const unavailable = !!this.hooks.heatmaps?.isUnavailable(id);
+      if (cb) {
+        cb.checked = layer(id).on;
+        cb.disabled = unavailable;
+      }
+      row.classList.toggle('none', unavailable);
+    }
+  }
+  /** Side card for the active heatmap pick. */
+  private heatmapCard(s: Extract<Sel, { t: 'heatmap' }>): (Node | null)[] | null {
+    switch (s.pick.layer) {
+      case 'crime-heatmap':
+        return this.crimeCard(s.pick);
+      case 'noise-heatmap':
+        return this.noiseCard(s.pick);
+      case 'price-heatmap':
+        return this.priceCard(s.pick);
+      case 'livability-heatmap':
+        return this.livabilityCard(s.pick);
+    }
+  }
   /** Side card for one clicked crime grid cell: percentile, trend, population, counts & breakdown bars. */
-  private crimeCard(s: Extract<Sel, { t: 'crime' }>): (Node | null)[] | null {
-    const c = this.hooks.crime,
-      data = c?.data;
+  private crimeCard(p: Extract<HeatmapPick, { layer: 'crime-heatmap' }>): (Node | null)[] | null {
+    const c = this.hooks.heatmaps,
+      data = c?.crimeData;
     if (!c || !data || !c.shown) return null;
-    const cell = data.cells[s.cellIdx];
+    const cell = data.cells[p.cellIdx];
     if (!cell) return null;
     const [x, z, total, pop, trendPct] = cell;
-    const m = cellMetrics(data, cell, c.mask, c.metric);
-    const pct = cellPercentile(data, s.cellIdx, c.mask, c.metric);
+    const m = cellMetrics(data, cell, c.crimeMask, c.crimeMetric);
+    const pct = cellPercentile(data, p.cellIdx, c.crimeMask, c.crimeMetric);
     const num = (v: number, d = 0) => v.toLocaleString(uiLocale(), { maximumFractionDigits: d });
     const hood = this.hoodAt(x, z);
     const trn = crimeTrend(trendPct);
@@ -1720,7 +1775,7 @@ export class App {
     ];
     const counts = data.classes
       .map((name, i) => ({ name, i, n: cell[5 + i] ?? 0 }))
-      .filter((q) => c.mask[q.i] && q.n > 0)
+      .filter((q) => c.crimeMask[q.i] && q.n > 0)
       .sort((a, b) => b.n - a.n);
     const max = counts.reduce((mx, q) => Math.max(mx, q.n), 0) || 1;
     const bars = counts.length
@@ -1747,6 +1802,136 @@ export class App {
       bars,
       h('p', { class: 'prov soft' }, `${source}${period ? `, ${period}` : ''} · ${data.popSource}`),
       h('p', { class: 'note' }, tr('Statistical overview of reported incidents, not live safety guidance.')),
+    ];
+  }
+  /** Side card for a clicked noise grid cell: day/night dB, qualitative level and zone badges. */
+  private noiseCard(p: Extract<HeatmapPick, { layer: 'noise-heatmap' }>): (Node | null)[] | null {
+    const m = this.hooks.heatmaps,
+      data = m?.noiseData;
+    if (!m || !data || !m.shown) return null;
+    const hood = this.hoodAt(p.x, p.z);
+    const level = noiseLevelForMode(p.day, p.night, m.noiseMode);
+    const LEVELS: Record<string, string> = {
+      quiet: 'Quiet',
+      moderate: 'Moderate',
+      elevated: 'Elevated',
+      loud: 'Loud',
+      'very-loud': 'Very loud',
+    };
+    const badges: Node[] = [];
+    if (p.airport) badges.push(h('span', { class: 'hm-badge airport' }, tr('Airport noise zone')));
+    if (p.quiet) badges.push(h('span', { class: 'hm-badge quiet' }, tr('Quiet area')));
+    const source = data.source || tr('Noise data');
+    const period = data.period ?? '';
+    const rows: (Node | null)[] = [
+      this.row(tr('Day'), p.day > 0 ? `${Math.round(p.day)} dB` : tr('No data')),
+      this.row(tr('Night'), p.night > 0 ? `${Math.round(p.night)} dB` : tr('No data')),
+      this.row(tr('Noise level'), level ? tr(LEVELS[level] ?? level) : tr('No data')),
+    ];
+    return [
+      h('p', { class: 'kick' }, hood ?? tr('Noise map')),
+      h('h2', {}, tr('Noise overview')),
+      h('dl', {}, ...(rows.filter(Boolean) as Node[])),
+      badges.length ? h('div', { class: 'hm-badges' }, ...badges) : null,
+      h('p', { class: 'prov soft' }, `${source}${period ? `, ${period}` : ''}`),
+      h('p', { class: 'note' }, tr('Strategic noise map, not live measurements.')),
+    ];
+  }
+  /** Side card for a clicked land-price cell: price per m², delta vs city median and valuation year. */
+  private priceCard(p: Extract<HeatmapPick, { layer: 'price-heatmap' }>): (Node | null)[] | null {
+    const m = this.hooks.heatmaps,
+      data = m?.priceData;
+    if (!m || !data || !m.shown) return null;
+    const hood = this.hoodAt(p.x, p.z);
+    const dTxt = priceDeltaLabel(priceDeltaPct(p.price, data.p50));
+    const unit = priceUnit(data.currency);
+    const fmt = (v: number) => `${fmtNumPrice(v)} ${unit}`.trim();
+    return [
+      h('p', { class: 'kick' }, hood ?? tr('Land prices')),
+      h('h2', {}, tr('Land value')),
+      h(
+        'dl',
+        {},
+        ...([
+          this.row(tr('Price'), fmt(p.price)),
+          this.row(tr('vs. city median'), dTxt),
+          this.row(tr('City median'), fmt(data.p50)),
+          this.row(tr('Valuation year'), String(data.year)),
+        ].filter(Boolean) as Node[]),
+      ),
+      h('p', { class: 'prov soft' }, `${data.source || tr('Land price data')}, ${data.year}`),
+      h('p', { class: 'note' }, tr('Building-plot valuations, not asking prices or appraisals.')),
+    ];
+  }
+  /** Side card for a clicked livability point: overall score and 3-factor breakdown. */
+  private livabilityCard(p: Extract<HeatmapPick, { layer: 'livability-heatmap' }>): (Node | null)[] | null {
+    const m = this.hooks.heatmaps;
+    if (!m || !m.shown) return null;
+    const hood = this.hoodAt(p.x, p.z);
+    const weights = m.livabilityWeights;
+    const present: Partial<Record<LivabilityFactor, boolean>> = {
+      safety: p.safety != null,
+      quiet: p.quiet != null,
+      affordability: p.affordability != null,
+    };
+    const norm = normalizedWeights(weights, present);
+    const crimeData = m.crimeData;
+    const crimeCell = crimeData && p.crime ? crimeData.cells[p.crime.cellIdx] : null;
+    const crimeRaw =
+      crimeData && crimeCell ? cellMetrics(crimeData, crimeCell, presetMask('serious'), 'perCapita').perCapita : null;
+    const noiseRaw = p.noise
+      ? [
+          p.noise.day > 0 ? `${tr('Day')} ${p.noise.day} dB` : null,
+          p.noise.night > 0 ? `${tr('Night')} ${p.noise.night} dB` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : '';
+    const priceRaw = p.price ? `${fmtNumPrice(p.price.price)} ${priceUnit(m.priceData?.currency)}`.trim() : '';
+    const defs: [LivabilityFactor, string, number | null, string][] = [
+      [
+        'safety',
+        'Safety',
+        p.safety,
+        crimeRaw != null ? `${tr('Harm Index per 1,000')} ${fmtNumPrice(crimeRaw, 1)}` : '',
+      ],
+      ['quiet', 'Quietness', p.quiet, noiseRaw],
+      ['affordability', 'Affordability', p.affordability, priceRaw],
+    ];
+    const factors = h(
+      'div',
+      { class: 'hm-factors' },
+      ...defs.map(([key, labelKey, score, metric]) => {
+        const has = score != null;
+        const pct = has ? Math.max(0, Math.min(100, score)) : 0;
+        const wPct = present[key] ? `${Math.round(norm[key] * 100)}%` : '';
+        return h(
+          'div',
+          { class: 'hm-factor' + (has ? '' : ' hm-missing') },
+          h(
+            'div',
+            { class: 'hm-factor-top' },
+            h('span', {}, tr(labelKey), wPct ? h('em', {}, ` · ${wPct}`) : null),
+            h('b', {}, has ? String(Math.round(pct)) : tr('No data')),
+          ),
+          h('i', {}, h('em', { style: `width:${has ? Math.max(3, Math.round(pct)) : 0}%` })),
+          has ? h('p', { class: 'hm-factor-sub' }, metric || '—') : null,
+        );
+      }),
+    );
+    return [
+      h('p', { class: 'kick' }, hood ?? tr('Livability index')),
+      h('h2', {}, tr('Livability score')),
+      h(
+        'dl',
+        {},
+        ...([this.row(tr('Livability score'), p.score != null ? `${Math.round(p.score)} / 100` : tr('No data'))].filter(
+          Boolean,
+        ) as Node[]),
+      ),
+      factors,
+      h('p', { class: 'prov soft' }, tr('Composite of available layers')),
+      h('p', { class: 'note' }, tr('Weighted local index for comparison only; missing factors are renormalized.')),
     ];
   }
   private sw(name: string, v: boolean, fn: (v: boolean) => void) {

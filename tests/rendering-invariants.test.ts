@@ -41,8 +41,8 @@ describe('rendering & engine invariants', () => {
     expect(src).toMatch(/under\s*=\s*t\.kind\s*!==\s*['"]lightrail['"]/);
   });
 
-  it('crime heatmap uses COMMON_FRAG, REFLCLIP, fog, depthWrite false, renderOrder 3 and flipY false', () => {
-    const src = fs.readFileSync(path.join(ROOT, 'web/src/live/crime.ts'), 'utf8');
+  it('heatmap surface uses COMMON_FRAG, REFLCLIP, fog, depthWrite false, renderOrder 3 and flipY false', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'web/src/live/heatmap-surface.ts'), 'utf8');
     expect(src).toContain('COMMON_FRAG');
     expect(src).toContain('REFLCLIP');
     expect(src).toContain('fog(');
@@ -53,8 +53,22 @@ describe('rendering & engine invariants', () => {
     expect(src).toMatch(/COMMON_FRAG[\s\S]{0,700}uNight/);
     expect(src).not.toMatch(/flat varying/);
     expect(src).not.toMatch(/exp2\(/);
+    expect(src).toContain('NoColorSpace');
+    expect(src).toContain('RGBAFormat');
+    expect(src).toContain('ClampToEdgeWrapping');
+    expect(src).toContain('LineLoop');
+    expect(src).toMatch(/renderOrder\s*=\s*44\b/);
     const layers = fs.readFileSync(path.join(ROOT, 'web/src/live/layers.ts'), 'utf8');
-    expect(layers).toMatch(/id:\s*'crime-heatmap'[^}]*group:\s*'City life'[^}]*on:\s*false/);
+    for (const id of ['crime-heatmap', 'noise-heatmap', 'price-heatmap', 'livability-heatmap'])
+      expect(layers).toMatch(new RegExp(`id:\\s*'${id}'[^}]*group:\\s*'City life'[^}]*on:\\s*false`));
+  });
+
+  it('server revalidates every baked heatmap data.json and prefers tracked city static files', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'server/src/main.ts'), 'utf8');
+    expect(src).toMatch(
+      /const revalidate =[^;]*city\/crime\/data\.json[^;]*city\/noise\/data\.json[^;]*city\/prices\/data\.json/,
+    );
+    expect(src).toMatch(/for \(const root of city \? \[PUB, DIST\] : \[DIST\]\)/);
   });
 
   it('facade atlas uses continuous textureGrad to prevent 1-px seams at window boundaries', () => {
