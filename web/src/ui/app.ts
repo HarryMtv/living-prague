@@ -21,6 +21,7 @@ import { airSpeed, altitude, areaSqFt, boatSpeed, height, METRIC, speed, temp } 
 import { ago, dayKey, fDay, fTime, fWhen, h, safeUrl, svg } from './dom.ts';
 import type { Clock } from './clock.ts';
 import type { NavMode, Pose } from '../engine/camera.ts';
+import { isEscapeKey, isImeEvent, uiShortcut } from '../keys.ts';
 import { DisplayOptions } from './options.ts';
 import { CITY, ENGINE } from '../../../shared/city.ts';
 import { recordOf, type BuildingRecord, type RecordsMeta } from '../live/records.ts';
@@ -355,34 +356,55 @@ export class App {
     (this.toast as any).t = setTimeout(() => this.toast.classList.remove('on'), 2800);
   }
   private key(e: KeyboardEvent) {
-    if ((e.target as HTMLElement).closest('input:not([type=range]):not([type=checkbox]),textarea')) {
-      if (e.key === 'Escape') this.close();
+    if (isImeEvent(e)) return;
+    if ((e.target as HTMLElement).closest?.('input:not([type=range]):not([type=checkbox]),textarea')) {
+      if (isEscapeKey(e)) this.close();
       return;
     }
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === 'Escape' && this.opts.back()) return;
-    const k = e.key.toLowerCase(),
-      c = e.code;
-    if (k === '/') {
-      e.preventDefault();
-      this.toggle('search');
-    } else if (k === '?') this.toggle('about');
-    else if (k === 'l') this.toggle('layers');
-    else if (k === 'p') this.toggle('places');
-    else if (k === 't') this.toggle('time');
-    else if (k === 'm') this.setAmbient(!this.ambient);
-    else if (k === 'h') document.body.classList.toggle('bare');
-    else if (k === 'u') this.underground(!this.fleet.xray);
-    else if (k === 'n') this.en.rig.flyTo({ az: 0 }, 0.8);
-    else if (k === 'f' || c === 'KeyF') {
-      this.setCamMode(this.en.rig.navMode === 'fly' ? 'orbit' : 'fly');
-    } else if (k === 'g' || c === 'KeyG') {
-      this.setCamMode(this.en.rig.navMode === 'walk' ? 'orbit' : 'walk');
-    } else if (k === 'escape') {
-      if (this.ambient) this.setAmbient(false);
-      else if (this.open) this.close();
-      else if (this.en.rig.navMode !== 'orbit') this.setCamMode('orbit');
-      else this.select(null);
+    const act = uiShortcut(e);
+    if (!act) return;
+    switch (act) {
+      case 'search':
+        e.preventDefault();
+        this.toggle('search');
+        break;
+      case 'about':
+        this.toggle('about');
+        break;
+      case 'layers':
+        this.toggle('layers');
+        break;
+      case 'places':
+        this.toggle('places');
+        break;
+      case 'time':
+        this.toggle('time');
+        break;
+      case 'ambient':
+        this.setAmbient(!this.ambient);
+        break;
+      case 'bare':
+        document.body.classList.toggle('bare');
+        break;
+      case 'underground':
+        this.underground(!this.fleet.xray);
+        break;
+      case 'north':
+        this.en.rig.flyTo({ az: 0 }, 0.8);
+        break;
+      case 'fly':
+        this.setCamMode(this.en.rig.navMode === 'fly' ? 'orbit' : 'fly');
+        break;
+      case 'walk':
+        this.setCamMode(this.en.rig.navMode === 'walk' ? 'orbit' : 'walk');
+        break;
+      case 'escape':
+        if (this.opts.back()) return;
+        if (this.ambient) this.setAmbient(false);
+        else if (this.open) this.close();
+        else if (this.en.rig.navMode !== 'orbit') this.setCamMode('orbit');
+        else this.select(null);
+        break;
     }
   }
   private setCamMode(m: NavMode) {
@@ -2950,7 +2972,7 @@ export class App {
           ['Right-drag', 'Rotate and tilt'],
           ['Scroll, pinch', 'Zoom'],
           ['W A S D', 'Move'],
-          ['Q E, R F', 'Turn, tilt'],
+          ['Q E, R V', 'Turn, tilt'],
           ['N', 'Face north'],
           ['U', cs ? 'Podzemí' : 'Underground'],
           ['M', 'Ambient mode'],
