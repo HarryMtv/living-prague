@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cameraKey, isImeEvent } from '../keys.ts';
 
 export interface Pose {
   x: number;
@@ -202,22 +203,19 @@ export class CameraRig {
       },
       { passive: false },
     );
-    const normKey = (e: KeyboardEvent) => {
-      if (e.code === 'Space') return 'space';
-      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') return 'shift';
-      if (/^Key[A-Z]$/.test(e.code)) return e.code[3].toLowerCase();
-      return e.key === ' ' ? 'space' : e.key.toLowerCase();
-    };
     addEventListener('keydown', (e) => {
       if ((e.target as HTMLElement).closest?.('input:not([type=range]):not([type=checkbox]),textarea')) return;
-      if (!e.metaKey && !e.ctrlKey) {
-        const k = normKey(e);
-        if (this.navMode !== 'orbit' && ['space', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k))
-          e.preventDefault();
-        this.keys.add(k);
-      }
+      if (isImeEvent(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = cameraKey(e);
+      if (!k) return;
+      if (this.navMode !== 'orbit' && ['space', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k))
+        e.preventDefault();
+      this.keys.add(k);
     });
-    addEventListener('keyup', (e) => this.keys.delete(normKey(e)));
+    addEventListener('keyup', (e) => {
+      const k = cameraKey(e);
+      if (k) this.keys.delete(k);
+    });
     addEventListener('blur', () => this.keys.clear());
   }
 
@@ -582,7 +580,7 @@ export class CameraRig {
         this.user(true);
         g.tilt = clamp(g.tilt + ti * 34 * dt, 12, 89);
       }
-      const zo = (K('-') || K('_') ? 1 : 0) - (K('=') || K('+') ? 1 : 0);
+      const zo = (K('-') ? 1 : 0) - (K('=') ? 1 : 0);
       if (zo) {
         this.user(true);
         g.dist = clamp(g.dist * Math.exp(zo * dt * 1.4), 220, 130000);
