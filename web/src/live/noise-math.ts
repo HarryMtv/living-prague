@@ -177,28 +177,34 @@ export function rasterizeNoise(
       if (idx >= 0) {
         const air = showAirport ? overlayStrength(data.flags, data.cols, data.rows, idx, 1, 0.25) : 0;
         if (air > 0) {
+          const ovAlpha = HEATMAP_ALPHA * (0.55 + 0.45 * air);
           if (!(alpha > 0)) {
             r = AIRPORT_RGB[0];
             g = AIRPORT_RGB[1];
             b = AIRPORT_RGB[2];
-            alpha = HEATMAP_ALPHA * (0.55 + 0.45 * air);
+            alpha = ovAlpha;
           } else {
-            r = Math.round(r + (AIRPORT_RGB[0] - r) * air);
-            g = Math.round(g + (AIRPORT_RGB[1] - g) * air);
-            b = Math.round(b + (AIRPORT_RGB[2] - b) * air);
+            const blend = Math.max(air, 1 - alpha / HEATMAP_ALPHA);
+            r = Math.round(r + (AIRPORT_RGB[0] - r) * blend);
+            g = Math.round(g + (AIRPORT_RGB[1] - g) * blend);
+            b = Math.round(b + (AIRPORT_RGB[2] - b) * blend);
+            alpha = Math.max(alpha, ovAlpha);
           }
         }
         const quiet = showQuiet ? overlayStrength(data.flags, data.cols, data.rows, idx, 2, 0.22) : 0;
         if (quiet > 0) {
+          const ovAlpha = HEATMAP_ALPHA * (0.55 + 0.45 * quiet);
           if (!(alpha > 0)) {
             r = QUIET_RGB[0];
             g = QUIET_RGB[1];
             b = QUIET_RGB[2];
-            alpha = HEATMAP_ALPHA * (0.55 + 0.45 * quiet);
+            alpha = ovAlpha;
           } else {
-            r = Math.round(r + (QUIET_RGB[0] - r) * quiet);
-            g = Math.round(g + (QUIET_RGB[1] - g) * quiet);
-            b = Math.round(b + (QUIET_RGB[2] - b) * quiet);
+            const blend = Math.max(quiet, 1 - alpha / HEATMAP_ALPHA);
+            r = Math.round(r + (QUIET_RGB[0] - r) * blend);
+            g = Math.round(g + (QUIET_RGB[1] - g) * blend);
+            b = Math.round(b + (QUIET_RGB[2] - b) * blend);
+            alpha = Math.max(alpha, ovAlpha);
           }
         }
       }

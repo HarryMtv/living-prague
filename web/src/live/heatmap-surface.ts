@@ -15,7 +15,6 @@ export class HeatmapSurface {
   private tex: THREE.DataTexture | null = null;
   private rgba: Uint8Array | null = null;
   private ring: THREE.LineLoop | null = null;
-  private bounds: Bounds | null = null;
   private disposed = false;
 
   constructor(
@@ -38,10 +37,6 @@ export class HeatmapSurface {
       spanZ = bounds[3] - bounds[1];
     if (!(spanX > 0) || !(spanZ > 0)) return;
     this.ensureTexture();
-    const b = this.bounds;
-    if (!b || b[0] !== bounds[0] || b[1] !== bounds[1] || b[2] !== bounds[2] || b[3] !== bounds[3]) {
-      this.bounds = [bounds[0], bounds[1], bounds[2], bounds[3]];
-    }
     U.uHmBounds.value.set(bounds[0], bounds[1], 1 / spanX, 1 / spanZ);
     U.uHmTex.value = this.tex;
   }
@@ -124,6 +119,5 @@ export class HeatmapSurface {
       this.tex = null;
     }
     this.rgba = null;
-    this.bounds = null;
   }
 }

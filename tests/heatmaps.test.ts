@@ -360,6 +360,19 @@ describe('noise-math', () => {
     const z = pixel(rasterizeNoise(zoneOnly, 'day', true, false), B, cx, cz);
     expect(z.a).toBe(Math.round(0.68 * (0.55 + 0.45 * 0.25) * 255));
     expect(z.r).toBe(124);
+    // an unvalued airport/quiet cell bordering a valued noise cell must keep full overlay opacity (never drop with low smoothEdge cov)
+    const borderDay = Array(25).fill(0);
+    borderDay[11] = 65; // col 1, row 2 (valued)
+    const borderFlags = Array(25).fill(1); // col 2, row 2 is unvalued but flagged airport
+    const borderRgba = rasterizeNoise(
+      noiseFixture({ ...G5, day: borderDay, night: Array(25).fill(0), flags: borderFlags }),
+      'day',
+      true,
+      false,
+    );
+    // sample inside unvalued cell (col 2, row 2) near its western border where bilinear noise coverage is tiny (>0)
+    const nearEdge = pixel(borderRgba, B, 430, cz);
+    expect(nearEdge.a).toBeGreaterThanOrEqual(Math.round(0.68 * (0.55 + 0.45 * 0.25) * 255));
   });
 
   it('cuts out water with the feathered mask', () => {
