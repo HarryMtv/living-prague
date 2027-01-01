@@ -537,7 +537,7 @@ export class HeatmapManager {
     if (id === 'price-heatmap') {
       const d = this.bases.prices;
       if (!d) return null;
-      const p = pickPrice(d, x, z);
+      const p = pickPrice(d, x, z, true);
       return p ? { layer: 'price-heatmap', cellIdx: p.cellIdx, x: p.x, z: p.z, price: p.price } : null;
     }
     const c = this.livCache;

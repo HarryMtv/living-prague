@@ -183,22 +183,23 @@ export function gridCellAt(bounds: Bounds, cols: number, rows: number, x: number
 /**
  * Zero-ignoring weighted bilinear sample of a dense grid over `bounds`.
  * Cells with value <= 0 (no data) contribute nothing and the remaining weights are renormalized, so edges and
- * parks never smear toward zero. Out-of-bounds samples return 0.
+ * parks never smear toward zero. Also returns `coverage` in [0, 1] (sum of weights of non-zero neighbours)
+ * so renderers can feather opacity smoothly at unvalued boundaries instead of drawing sharp grid squares.
  */
-export function sampleBilinearGrid(
+export function sampleBilinearGridWithCoverage(
   grid: ArrayLike<number>,
   bounds: Bounds,
   cols: number,
   rows: number,
   x: number,
   z: number,
-): number {
-  if (!(cols > 0) || !(rows > 0) || grid.length < cols * rows) return 0;
+): { value: number; coverage: number } {
+  if (!(cols > 0) || !(rows > 0) || grid.length < cols * rows) return { value: 0, coverage: 0 };
   const [minX, minZ, maxX, maxZ] = bounds;
   const spanX = maxX - minX,
     spanZ = maxZ - minZ;
-  if (!(spanX > 0) || !(spanZ > 0)) return 0;
-  if (x < minX || x > maxX || z < minZ || z > maxZ) return 0;
+  if (!(spanX > 0) || !(spanZ > 0)) return { value: 0, coverage: 0 };
+  if (x < minX || x > maxX || z < minZ || z > maxZ) return { value: 0, coverage: 0 };
   const fx = ((x - minX) / spanX) * cols - 0.5,
     fz = ((z - minZ) / spanZ) * rows - 0.5;
   const c0 = Math.floor(fx),
@@ -224,5 +225,23 @@ export function sampleBilinearGrid(
       wsum += w;
     }
   }
-  return wsum > 0 ? sum / wsum : 0;
+  return wsum > 0 ? { value: sum / wsum, coverage: Math.min(1, wsum) } : { value: 0, coverage: 0 };
+}
+
+/** Zero-ignoring weighted bilinear sample value (0 outside bounds or when all neighbours are <= 0). */
+export function sampleBilinearGrid(
+  grid: ArrayLike<number>,
+  bounds: Bounds,
+  cols: number,
+  rows: number,
+  x: number,
+  z: number,
+): number {
+  return sampleBilinearGridWithCoverage(grid, bounds, cols, rows, x, z).value;
+}
+
+/** Smoothstep [0, 1] -> [0, 1] for soft boundary feathering. */
+export function smoothEdge(coverage: number): number {
+  const c = coverage <= 0 ? 0 : coverage >= 1 ? 1 : coverage;
+  return c * c * (3 - 2 * c);
 }

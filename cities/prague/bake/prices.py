@@ -6,11 +6,11 @@ Usage:
                                        [--out <path>] [--cache <path>] [--city <path>]
                                        [--year <YYYY>] [--refresh] [--water <path>]
 
-Python 3 standard library only. Defaults to the public ArcGIS Online mirror of IPR Praha's
-SED_CenovaMapa_p (2021 edition, 9,447 polygons / 6,607 valued). Supports a newer official e-výdej
-export via --input (GeoJSON, GeoPackage or ZIP containing either). Rasterizes building-plot
-valuations (CZK/m²) onto a 200 m regular grid by row-scanline intersection, computes p05..p98
-percentiles over valued cells, embeds the Vltava water mask and writes data.json atomically.
+Python 3 standard library only. Defaults to IPR Praha's official public CC BY ArcGIS FeatureServer
+(SED_CUR_SED_CENOVAMAPA_P, 2026 edition). Supports a local export via --input (GeoJSON, GeoPackage
+or ZIP containing either). Rasterizes building-plot valuations (CZK/m²) onto a 100 m regular grid
+by row-scanline intersection, computes p05..p98 percentiles over valued cells, embeds the Vltava
+water mask and writes data.json atomically.
 """
 from __future__ import annotations
 
@@ -32,9 +32,9 @@ DEFAULT_CITY = Path(__file__).resolve().parents[1] / "city.json"
 DEFAULT_OUT = REPO / "cities" / "prague" / "static" / "city" / "prices" / "data.json"
 DEFAULT_CACHE = REPO / ".geo" / "prague" / "prices_cache.json"
 DEFAULT_WATER = Path(__file__).resolve().parent / "crime_water.json"
-DEFAULT_URL = "https://services1.arcgis.com/LPm07959azIAvFRD/arcgis/rest/services/JSTM_Cenova_mapa/FeatureServer/0"
-DEFAULT_YEAR = 2021
-CELL_M = 200.0
+DEFAULT_URL = "https://mp.iprpraha.cz/arcgis/rest/services/Hosted/SED_CUR_SED_CENOVAMAPA_P/FeatureServer/0"
+DEFAULT_YEAR = 2026
+CELL_M = 100.0
 SOURCE = "IPR Praha (Cenová mapa)"
 CURRENCY = "CZK"
 PRICE_ATTRS = ("CenaP", "CenaNum", "CENA", "cena", "price")
@@ -301,8 +301,8 @@ def arcgis_items(url: str, cache_path: Path, refresh: bool) -> list:
         query_url = url.rstrip("/") + "/query"
         while True:
             params = {
-                "where": "CenaP>0",
-                "outFields": "CenaP,CENA",
+                "where": "1=1",
+                "outFields": "*",
                 "returnGeometry": "true",
                 "outSR": "4326",
                 "geometryPrecision": "5",
@@ -492,7 +492,7 @@ def bake(
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Bake Prague Land Prices data.json")
-    ap.add_argument("--input", type=Path, default=None, help="GeoJSON/GPKG/ZIP export (default: ArcGIS mirror)")
+    ap.add_argument("--input", type=Path, default=None, help="GeoJSON/GPKG/ZIP export (default: official IPR ArcGIS)")
     ap.add_argument("--url", default=DEFAULT_URL, help="ArcGIS FeatureServer layer URL")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output data.json")
     ap.add_argument("--cache", type=Path, default=DEFAULT_CACHE, help="ArcGIS feature cache JSON")

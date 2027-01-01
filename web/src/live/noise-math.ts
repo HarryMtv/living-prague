@@ -14,8 +14,10 @@ import {
   gridCellAt,
   parseHexRamp,
   sampleBilinearGrid,
+  sampleBilinearGridWithCoverage,
   sampleRamp,
   sampleWaterCoverage,
+  smoothEdge,
   validWaterMask,
   type Bounds,
   type HeatmapWater,
@@ -157,16 +159,19 @@ export function rasterizeNoise(
     const wz = minZ + ((py + 0.5) / H) * spanZ;
     for (let px = 0; px < W; px++) {
       const wx = minX + ((px + 0.5) / W) * spanX;
-      const d = sampleBilinearGrid(data.day, data.bounds, data.cols, data.rows, wx, wz);
-      const n = sampleBilinearGrid(data.night, data.bounds, data.cols, data.rows, wx, wz);
+      const ds = sampleBilinearGridWithCoverage(data.day, data.bounds, data.cols, data.rows, wx, wz);
+      const ns = sampleBilinearGridWithCoverage(data.night, data.bounds, data.cols, data.rows, wx, wz);
+      const d = ds.value,
+        n = ns.value;
       const valid = mode === 'day' ? d > 0 : mode === 'night' ? n > 0 : d > 0 || n > 0;
       let r = 0,
         g = 0,
         b = 0,
         alpha = 0;
       if (valid) {
+        const cov = mode === 'day' ? ds.coverage : mode === 'night' ? ns.coverage : Math.max(ds.coverage, ns.coverage);
         [r, g, b] = sampleRamp(NOISE_RGB, noiseNormalized(d, n, mode));
-        alpha = HEATMAP_ALPHA;
+        alpha = HEATMAP_ALPHA * smoothEdge(cov);
       }
       const idx = gridCellAt(data.bounds, data.cols, data.rows, wx, wz);
       if (idx >= 0) {

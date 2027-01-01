@@ -605,6 +605,10 @@ const CS: Record<string, string> = {
   CZK: 'Kč',
   'Building-plot valuations, not asking prices or appraisals.':
     'Ocenění stavebních pozemků, nejde o nabídkové ceny ani odhad.',
+  'Unvalued land': 'Neoceněná plocha',
+  'Not zoned for building': 'Nestavební pozemek',
+  'Parks, forests, roads, railways, or other non-building land are not assigned a building-plot price.':
+    'Parky, lesy, silnice, železnice ani jiné nestavební pozemky nemají v cenové mapě stavební cenu.',
   'Adjust weights': 'Upravit váhy',
   Balanced: 'Vyvážené',
   'Quiet & safe': 'Klidné a bezpečné',

@@ -41,23 +41,30 @@ describe('rendering & engine invariants', () => {
     expect(src).toMatch(/under\s*=\s*t\.kind\s*!==\s*['"]lightrail['"]/);
   });
 
-  it('heatmap surface uses COMMON_FRAG, REFLCLIP, fog, depthWrite false, renderOrder 3 and flipY false', () => {
+  it('heatmap blends directly in ground shader with shared uniforms, night dimming, fog and flipY false', () => {
     const src = fs.readFileSync(path.join(ROOT, 'web/src/live/heatmap-surface.ts'), 'utf8');
-    expect(src).toContain('COMMON_FRAG');
-    expect(src).toContain('REFLCLIP');
-    expect(src).toContain('fog(');
-    expect(src).toMatch(/depthWrite:\s*false/);
-    expect(src).toMatch(/renderOrder\s*=\s*3\b/);
-    expect(src).toContain('polygonOffset: true');
+    const groundSrc = fs.readFileSync(path.join(ROOT, 'web/src/engine/ground.ts'), 'utf8');
+    const envSrc = fs.readFileSync(path.join(ROOT, 'web/src/engine/env.ts'), 'utf8');
+    expect(envSrc).toContain('uHmTex');
+    expect(envSrc).toContain('uHmBounds');
+    expect(envSrc).toContain('uHmAlpha');
     expect(src).toContain('flipY = false');
-    expect(src).toMatch(/COMMON_FRAG[\s\S]{0,700}uNight/);
-    expect(src).not.toMatch(/flat varying/);
-    expect(src).not.toMatch(/exp2\(/);
+    expect(src).toContain('U.uHmTex.value');
+    expect(src).toContain('U.uHmBounds.value');
+    expect(src).toContain('U.uHmAlpha.value');
     expect(src).toContain('NoColorSpace');
     expect(src).toContain('RGBAFormat');
     expect(src).toContain('ClampToEdgeWrapping');
     expect(src).toContain('LineLoop');
     expect(src).toMatch(/renderOrder\s*=\s*44\b/);
+    expect(groundSrc).toContain('applyHeatmap');
+    expect(groundSrc).toContain('uHmTex');
+    expect(groundSrc).toContain('uHmBounds');
+    expect(groundSrc).toContain('uHmAlpha');
+    expect(groundSrc).toContain('uNight');
+    expect(groundSrc).toContain('fog(');
+    expect(groundSrc).not.toMatch(/flat varying/);
+    expect(groundSrc).not.toMatch(/exp2\(/);
     const layers = fs.readFileSync(path.join(ROOT, 'web/src/live/layers.ts'), 'utf8');
     for (const id of ['crime-heatmap', 'noise-heatmap', 'price-heatmap', 'livability-heatmap'])
       expect(layers).toMatch(new RegExp(`id:\\s*'${id}'[^}]*group:\\s*'City life'[^}]*on:\\s*false`));

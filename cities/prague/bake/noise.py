@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Bake Prague's Noise Map dataset from IPR Praha's strategic noise map (ZÚR, Stav 2011).
+"""Bake Prague's Noise Map dataset from IPR Praha's 2024/2025 surface-transport noise map (EKOLA)
+plus Ruzyně airport noise zones and designated quiet areas.
 
 Usage:
   python3 cities/prague/bake/noise.py [--out <path>] [--cache <path>] [--city <path>] [--refresh] [--water <path>]
 
-Python 3 standard library only. Fetches ArcGIS MapServer layers:
-  14  Hluková mapa – den (6:00–22:00)   DB_LO/DB_HI -> band midpoint dB
-  15  Hluková mapa – noc (22:00–6:00)   DB_LO/DB_HI -> band midpoint dB
-   5  Ochranné hlukové zóny letiště Ruzyně  -> flags bit 1
-   6  Tiché oblasti                          -> flags bit 2
+Python 3 standard library only. Fetches official public CC BY ArcGIS layers:
+  day      mp.iprpraha.cz/.../HM_CUR_HM_EKOLA_DEN_P/FeatureServer/0   db_lo/db_hi -> band midpoint dB (6:00–22:00)
+  night    mp.iprpraha.cz/.../HM_CUR_HM_EKOLA_NOC_P/FeatureServer/0   db_lo/db_hi -> band midpoint dB (22:00–6:00)
+  airport  gp-dc.iprpraha.cz/.../hluk_ovzdusi/MapServer/5             Ochranné hlukové zóny letiště Ruzyně -> flags bit 1
+  quiet    gp-dc.iprpraha.cz/.../hluk_ovzdusi/MapServer/6             Tiché oblasti -> flags bit 2
 Rasterizes polygons onto a 200 m regular grid by row-scanline intersection, trims to non-zero
 bounds, embeds the Vltava water mask (crime_water.json), and writes data.json atomically.
 """
@@ -30,18 +31,19 @@ DEFAULT_OUT = REPO / "cities" / "prague" / "static" / "city" / "noise" / "data.j
 DEFAULT_CACHE = REPO / ".geo" / "prague" / "noise_cache.json"
 DEFAULT_WATER = Path(__file__).resolve().parent / "crime_water.json"
 
-BASE = "https://gp-dc.iprpraha.cz/arcgis/rest/services/app_limity_v2/hluk_ovzdusi/MapServer"
+EKOLA_BASE = "https://mp.iprpraha.cz/arcgis/rest/services/Hosted"
+LIMITY_BASE = "https://gp-dc.iprpraha.cz/arcgis/rest/services/app_limity_v2/hluk_ovzdusi/MapServer"
 CELL_M = 200.0
 SOURCE = "IPR Praha"
-PERIOD = "2011 (ZÚR)"
+PERIOD = "2024"
 USER_AGENT = "living-prague-noise-bake/1.0"
 
-# (layer id, out fields, maxAllowableOffset)
-LAYERS = [
-    (14, "DB_LO,DB_HI", "0.0004"),
-    (15, "DB_LO,DB_HI", "0.0004"),
-    (5, "LEVEL_,HLUKZONA", "0.0002"),
-    (6, "NAZEV", "0.0002"),
+# (kind, layer_url, out_fields, maxAllowableOffset)
+SOURCES = [
+    ("day", f"{EKOLA_BASE}/HM_CUR_HM_EKOLA_DEN_P/FeatureServer/0", "db_lo,db_hi", "0.0004"),
+    ("night", f"{EKOLA_BASE}/HM_CUR_HM_EKOLA_NOC_P/FeatureServer/0", "db_lo,db_hi", "0.0004"),
+    ("airport", f"{LIMITY_BASE}/5", "LEVEL_,HLUKZONA", "0.0002"),
+    ("quiet", f"{LIMITY_BASE}/6", "NAZEV", "0.0002"),
 ]
 
 
@@ -53,24 +55,24 @@ def projection(center_lat: float):
     return m_lat, m_lon
 
 
-def query_layer(layer: int, params: dict) -> dict:
-    url = f"{BASE}/{layer}/query?" + urllib.parse.urlencode({**params, "f": "json"})
+def query_layer(layer_url: str, params: dict) -> dict:
+    url = f"{layer_url}/query?" + urllib.parse.urlencode({**params, "f": "json"})
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=120) as r:
         d = json.load(r)
     if isinstance(d, dict) and "error" in d:
-        raise RuntimeError(f"ArcGIS error from layer {layer}: {d.get('error')}")
+        raise RuntimeError(f"ArcGIS error from {layer_url}: {d.get('error')}")
     return d
 
 
-def layer_oids(layer: int) -> list[int]:
-    d = query_layer(layer, {"where": "1=1", "returnIdsOnly": "true"})
+def layer_oids(layer_url: str) -> list[int]:
+    d = query_layer(layer_url, {"where": "1=1", "returnIdsOnly": "true"})
     return [int(o) for o in (d.get("objectIds") or [])]
 
 
-def fetch_feature(layer: int, oid: int, fields: str, offset: str):
+def fetch_feature(layer_url: str, oid: int, fields: str, offset: str):
     d = query_layer(
-        layer,
+        layer_url,
         {
             "objectIds": str(oid),
             "outFields": fields,
@@ -95,26 +97,26 @@ def write_cache(cache_path: Path, cache: dict) -> None:
 
 
 def load_features(cache_path: Path, refresh: bool) -> dict:
-    cache: dict = {"v": 1, "fetched": date.today().isoformat(), "features": {}}
+    cache: dict = {"v": 2, "fetched": date.today().isoformat(), "features": {}}
     if not refresh and cache_path.exists():
         try:
             c = json.loads(cache_path.read_text(encoding="utf-8"))
-            if c.get("v") == 1 and isinstance(c.get("features"), dict):
+            if c.get("v") == 2 and isinstance(c.get("features"), dict):
                 cache["features"] = c["features"]
         except Exception as exc:
             print(f"noise.py: ignoring unreadable cache: {exc}", file=sys.stderr)
     feats = cache["features"]
-    for layer, fields, offset in LAYERS:
+    for kind, layer_url, fields, offset in SOURCES:
         missing = []
-        for oid in layer_oids(layer):
-            key = f"{layer}:{oid}"
+        for oid in layer_oids(layer_url):
+            key = f"{kind}:{oid}"
             if refresh or key not in feats:
                 missing.append((oid, key))
         if not missing:
             continue
         for oid, key in missing:
-            print(f"noise.py: fetching layer {layer} feature {oid}", file=sys.stderr)
-            feat = fetch_feature(layer, oid, fields, offset)
+            print(f"noise.py: fetching {kind} feature {oid}", file=sys.stderr)
+            feat = fetch_feature(layer_url, oid, fields, offset)
             if feat is not None:
                 feats[key] = feat
         write_cache(cache_path, cache)
@@ -204,8 +206,8 @@ def rasterize_rings(rings: list, m_lat: float, m_lon: float, lat0: float, lon0: 
 
 
 def band_value(attrs: dict):
-    lo = attrs.get("DB_LO")
-    hi = attrs.get("DB_HI")
+    lo = attrs.get("db_lo") if attrs.get("db_lo") is not None else attrs.get("DB_LO")
+    hi = attrs.get("db_hi") if attrs.get("db_hi") is not None else attrs.get("DB_HI")
     if lo is None or hi is None:
         return None
     try:
@@ -227,16 +229,16 @@ def bake(out_path: Path, cache_path: Path, city_path: Path, refresh: bool, water
     flags: dict[tuple[int, int], int] = {}
 
     for key, feat in feats.items():
-        layer = int(key.split(":", 1)[0])
+        kind = key.split(":", 1)[0]
         attrs = feat.get("attributes") or {}
         rings = (feat.get("geometry") or {}).get("rings") or []
         if not rings:
             continue
-        if layer in (14, 15):
+        if kind in ("day", "night"):
             value = band_value(attrs)
             if value is None:
                 continue
-            target = day if layer == 14 else night
+            target = day if kind == "day" else night
 
             def cb(cx, cz, target=target, value=value):
                 k = (cx, cz)
@@ -245,8 +247,8 @@ def bake(out_path: Path, cache_path: Path, city_path: Path, refresh: bool, water
                     target[k] = value
 
             rasterize_rings(rings, m_lat, m_lon, lat0, lon0, cb)
-        elif layer in (5, 6):
-            bit = 1 if layer == 5 else 2
+        elif kind in ("airport", "quiet"):
+            bit = 1 if kind == "airport" else 2
 
             def cb(cx, cz, bit=bit):
                 k = (cx, cz)
