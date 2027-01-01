@@ -219,12 +219,21 @@ export class HeatmapManager {
     }
   }
 
+  /** Notify listeners unless the manager was disposed (background failures may arrive after a switch). */
+  private emit() {
+    if (!this.disposed) this.onChange();
+  }
+
   /** Mutually exclusive switch: enabling one heatmap layer switches the other three off. */
   toggle(id: HeatmapLayerId, on: boolean) {
     if (this.disposed) return;
     if (on) {
-      // an unavailable layer must never replace a working active heatmap
-      if (this.isUnavailable(id)) return;
+      // an unavailable layer must never replace a working active heatmap; resync the drawer UI in case
+      // a background fetch marked it unavailable without an earlier state change event
+      if (this.isUnavailable(id)) {
+        this.emit();
+        return;
+      }
       for (const other of HEATMAP_LAYER_IDS) layer(other).on = other === id;
     } else {
       layer(id).on = false;
@@ -305,6 +314,8 @@ export class HeatmapManager {
     } catch {
       if (this.disposed) return null;
       this.unavail[kind] = true;
+      // a stale/background failure (switched away or toggled off mid-fetch) still dims the drawer row
+      this.emit();
       return null;
     } finally {
       if (ac && this.aborts[kind] === ac) delete this.aborts[kind];

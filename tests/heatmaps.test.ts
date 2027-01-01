@@ -1337,7 +1337,50 @@ describe('HeatmapManager surface & unavailability guards', () => {
       expect(m.crimeMask.every(Boolean)).toBe(true);
       m.setCrimePreset('all');
       expect(m.crimeMask).toHaveLength(14);
+      expect(m.crimeMask.every(Boolean)).toBe(true);
       expect(m.crimePreset).toBe('all');
+    } finally {
+      m.dispose();
+      resetLayers();
+      mf.restore();
+    }
+  });
+
+  it('emits onChange when a stale background fetch fails and when toggling an unavailable layer', async () => {
+    resetLayers();
+    const scene = new THREE.Scene();
+    const gates: Record<string, () => void> = {};
+    const mf = mockFetch(
+      (url) =>
+        new Promise((res) => {
+          if (url.includes('price')) gates['price'] = () => res(fail(404));
+          else gates['crime'] = () => res(ok(CRIME));
+        }),
+    );
+    const m = new HeatmapManager(scene, () => 0);
+    try {
+      let changes = 0;
+      m.onChange = () => {
+        changes++;
+      };
+      // slow failing price fetch starts, then the visitor switches to crime before it rejects
+      m.toggle('price-heatmap', true);
+      m.toggle('crime-heatmap', true);
+      gates['crime']();
+      await m.sync();
+      expect(m.active).toBe('crime-heatmap');
+      const beforeFailure = changes;
+      gates['price']();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(m.isUnavailable('price-heatmap')).toBe(true);
+      expect(changes).toBeGreaterThan(beforeFailure);
+      // toggling an already-unavailable layer must notify listeners so the drawer checkbox resyncs
+      const beforeToggle = changes;
+      m.toggle('price-heatmap', true);
+      expect(changes).toBeGreaterThan(beforeToggle);
+      expect(m.active).toBe('crime-heatmap');
+      expect(layer('crime-heatmap').on).toBe(true);
+      expect(layer('price-heatmap').on).toBe(false);
     } finally {
       m.dispose();
       resetLayers();

@@ -116,20 +116,18 @@ const PRESET_ON: Record<CrimePresetName, number[]> = {
 };
 
 export function presetMask(id: CrimePresetName, n = 12): boolean[] {
+  // "all" means every class in the dataset, regardless of how many classes a city publishes
+  if (id === 'all') return Array.from({ length: n }, () => true);
   const on = new Set(PRESET_ON[id] ?? []);
   return Array.from({ length: n }, (_, i) => on.has(i));
 }
 
 export function detectPreset(mask: boolean[]): CrimePresetId {
+  if (!mask.length) return 'custom';
   for (const id of CRIME_PRESETS) {
-    const m = presetMask(id, Math.max(12, mask.length));
-    if (mask.length === m.length && mask.every((v, i) => !!v === m[i])) return id;
+    const m = presetMask(id, mask.length);
+    if (mask.every((v, i) => !!v === m[i])) return id;
   }
-  if (mask.length === 12)
-    for (const id of CRIME_PRESETS) {
-      const m = presetMask(id);
-      if (mask.every((v, i) => !!v === m[i])) return id;
-    }
   return 'custom';
 }
 

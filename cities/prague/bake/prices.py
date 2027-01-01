@@ -203,7 +203,8 @@ def gpkg_blob_rings(blob: bytes) -> list:
 
 
 def load_gpkg(path: Path) -> list:
-    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    # as_uri() percent-encodes reserved characters (#, ?, %) so SQLite URI parsing cannot truncate the path
+    con = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
     try:
         tables = []
         try:
