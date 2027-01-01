@@ -54,6 +54,9 @@ export const U = {
   uMoon: f(0),
   uFlash: f(0),
   uPlain: f(0),
+  uHmTex: { value: null as THREE.Texture | null },
+  uHmBounds: { value: new THREE.Vector4(0, 0, 1, 1) },
+  uHmAlpha: f(0),
 };
 
 export const COMMON_FRAG = /* glsl */ `

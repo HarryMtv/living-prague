@@ -1837,15 +1837,36 @@ export class App {
       h('p', { class: 'note' }, tr('Strategic noise map, not live measurements.')),
     ];
   }
-  /** Side card for a clicked land-price cell: price per m², delta vs city median and valuation year. */
+  /** Side card for a clicked land-price cell: price per m², delta vs city median and valuation year (or unvalued notice). */
   private priceCard(p: Extract<HeatmapPick, { layer: 'price-heatmap' }>): (Node | null)[] | null {
     const m = this.hooks.heatmaps,
       data = m?.priceData;
     if (!m || !data || !m.shown) return null;
     const hood = this.hoodAt(p.x, p.z);
-    const dTxt = priceDeltaLabel(priceDeltaPct(p.price, data.p50));
     const unit = priceUnit(data.currency);
     const fmt = (v: number) => `${fmtNumPrice(v)} ${unit}`.trim();
+    if (!(p.price > 0)) {
+      return [
+        h('p', { class: 'kick' }, hood ?? tr('Land prices')),
+        h('h2', {}, tr('Unvalued land')),
+        h(
+          'dl',
+          {},
+          ...([
+            this.row(tr('Status'), tr('Not zoned for building')),
+            this.row(tr('City median'), fmt(data.p50)),
+            this.row(tr('Valuation year'), String(data.year)),
+          ].filter(Boolean) as Node[]),
+        ),
+        h('p', { class: 'prov soft' }, `${data.source || tr('Land price data')}, ${data.year}`),
+        h(
+          'p',
+          { class: 'note' },
+          tr('Parks, forests, roads, railways, or other non-building land are not assigned a building-plot price.'),
+        ),
+      ];
+    }
+    const dTxt = priceDeltaLabel(priceDeltaPct(p.price, data.p50));
     return [
       h('p', { class: 'kick' }, hood ?? tr('Land prices')),
       h('h2', {}, tr('Land value')),

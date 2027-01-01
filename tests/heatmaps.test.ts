@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
+import { U } from '../web/src/engine/env.ts';
 import { HEATMAP_LAYER_IDS, HeatmapManager } from '../web/src/live/heatmaps.ts';
 import { layer, setAllVisibleLayers, type Layer } from '../web/src/live/layers.ts';
 import {
@@ -359,6 +360,19 @@ describe('noise-math', () => {
     const z = pixel(rasterizeNoise(zoneOnly, 'day', true, false), B, cx, cz);
     expect(z.a).toBe(Math.round(0.68 * (0.55 + 0.45 * 0.25) * 255));
     expect(z.r).toBe(124);
+    // an unvalued airport/quiet cell bordering a valued noise cell must keep full overlay opacity (never drop with low smoothEdge cov)
+    const borderDay = Array(25).fill(0);
+    borderDay[11] = 65; // col 1, row 2 (valued)
+    const borderFlags = Array(25).fill(1); // col 2, row 2 is unvalued but flagged airport
+    const borderRgba = rasterizeNoise(
+      noiseFixture({ ...G5, day: borderDay, night: Array(25).fill(0), flags: borderFlags }),
+      'day',
+      true,
+      false,
+    );
+    // sample inside unvalued cell (col 2, row 2) near its western border where bilinear noise coverage is tiny (>0)
+    const nearEdge = pixel(borderRgba, B, 430, cz);
+    expect(nearEdge.a).toBeGreaterThanOrEqual(Math.round(0.68 * (0.55 + 0.45 * 0.25) * 255));
   });
 
   it('cuts out water with the feathered mask', () => {
@@ -516,9 +530,10 @@ describe('prices-math', () => {
     expect(pixel(log, B, ux, uz).a).toBe(0);
     const mid = pixel(log, B, mx, mz);
     expect([mid.r, mid.g, mid.b]).toEqual(sampleRamp(parseHexRamp(PRICE_RAMP), 0.5));
-    // boundary next to an unvalued cell must not pull the value toward zero
+    // boundary next to an unvalued cell must not pull the value toward zero, while feathering alpha softly
     const edge = pixel(log, B, 500, mz);
-    expect(edge.a).toBeGreaterThan(150);
+    expect(edge.a).toBeGreaterThan(0);
+    expect(edge.a).toBeLessThan(mid.a);
     expect([edge.r, edge.g, edge.b]).toEqual([mid.r, mid.g, mid.b]);
     const vs = rasterizePrices(d, 'vsMedian');
     expect([pixel(vs, B, lx, lz).r, pixel(vs, B, lx, lz).g, pixel(vs, B, lx, lz).b]).toEqual([nw.r, nw.g, nw.b]);
@@ -567,7 +582,12 @@ describe('prices-math', () => {
     const mid = pickPrice(d, 300, 700);
     expect(mid).toMatchObject({ cellIdx: 9, price: 4000 });
     expect(pickPrice(d, 600, 400)).toBeNull();
+    expect(pickPrice(d, 600, 400, true)).toMatchObject({ price: 0 });
+    const withWater = priceFixture({ price, water: waterMask(B, 'north') });
+    expect(pickPrice(withWater, 600, 200, true)).toBeNull(); // water cutout stays unpickable
+    expect(pickPrice(withWater, 600, 700, true)).toMatchObject({ price: 0 }); // non-water unvalued land is pickable
     expect(pickPrice(d, -10, 500)).toBeNull();
+    expect(pickPrice(d, -10, 500, true)).toBeNull();
     expect(pickPrice(d, 2000, 500)).toBeNull();
   });
 
@@ -795,7 +815,7 @@ describe('baked Prague heatmap datasets', () => {
     expect(NOISE.v).toBe(1);
     expect(NOISE.cellM).toBe(200);
     expect(NOISE.source).toBe('IPR Praha');
-    expect(NOISE.period).toBe('2011 (ZÚR)');
+    expect(NOISE.period).toBe('2024');
     expect(NOISE.cols).toBeGreaterThan(100);
     expect(NOISE.rows).toBeGreaterThan(100);
     expect(NOISE.day).toHaveLength(NOISE.cols * NOISE.rows);
@@ -833,8 +853,8 @@ describe('baked Prague heatmap datasets', () => {
   it('prices/data.json satisfies the v1 contract with ordered percentiles and a centre/suburb gradient', () => {
     expect(validPriceData(PRICES)).toBe(true);
     expect(PRICES.v).toBe(1);
-    expect(PRICES.cellM).toBe(200);
-    expect(PRICES.year).toBe(2021);
+    expect(PRICES.cellM).toBe(100);
+    expect(PRICES.year).toBe(2026);
     expect(PRICES.currency).toBe('CZK');
     expect(PRICES.source).toContain('IPR Praha');
     expect(PRICES.p05).toBeGreaterThan(0);
@@ -847,7 +867,7 @@ describe('baked Prague heatmap datasets', () => {
     expect(PRICES.water?.runs.length).toBeGreaterThan(100);
     expect(PRICES.price.filter((v) => v > 0).length).toBeGreaterThan(2000);
     expect(PRICES.price.filter((v) => v === 0).length).toBeGreaterThan(1000);
-    const oldTown = pickPrice(PRICES, -1200, -1300);
+    const oldTown = pickPrice(PRICES, -1050, -1250);
     expect(oldTown).not.toBeNull();
     expect(oldTown!.price).toBeGreaterThan(PRICES.p90);
     const outer = pickPrice(PRICES, -9000, -1000);
@@ -983,7 +1003,7 @@ describe('HeatmapManager', () => {
       expect(m2.active).toBe('price-heatmap');
       expect(m2.noiseData).not.toBeNull(); // cached for reuse, but never drawn
       // highlight + turn off clears everything synchronously
-      const pk = m2.pick(-1200, -1300);
+      const pk = m2.pick(-1050, -1250);
       expect(pk?.layer).toBe('price-heatmap');
       m2.highlight(pk);
       m2.toggle('price-heatmap', false);
@@ -1030,7 +1050,7 @@ describe('HeatmapManager', () => {
       m.toggle('price-heatmap', true);
       await m.sync();
       expect(m.active).toBe('price-heatmap');
-      const pp = m.pick(-1200, -1300);
+      const pp = m.pick(-1050, -1250);
       expect(pp?.layer).toBe('price-heatmap');
       if (pp?.layer === 'price-heatmap') expect(pp.price).toBeGreaterThan(0);
       m.setPriceMetric('vsMedian');
@@ -1388,72 +1408,30 @@ describe('HeatmapManager surface & unavailability guards', () => {
     }
   });
 
-  it('drapes the shared surface mesh over layer bounds, reuses texture/ring and hides cleanly', async () => {
+  it('binds the shared heatmap texture into ground uniforms, reuses texture/ring and hides cleanly', async () => {
     resetLayers();
     const scene = new THREE.Scene();
     const mf = mockFetch(async (url) => ok(url.includes('crime') ? CRIME : url.includes('noise') ? NOISE : PRICES));
     const m = new HeatmapManager(scene, () => 0);
     try {
-      const group = scene.children.find((c): c is THREE.Group => (c as THREE.Group).isGroup)!;
-      expect(group).toBeTruthy();
-      expect(group.visible).toBe(false);
-      expect(group.children).toHaveLength(0);
+      expect(U.uHmAlpha.value).toBe(0);
+      expect(m.surfaceAllocated).toBe(false);
       expect(scene.children.some((c) => (c as THREE.LineLoop).isLineLoop)).toBe(false);
+
+      const checkBounds = (b: Bounds) => {
+        expect(U.uHmBounds.value.x).toBeCloseTo(b[0], 5);
+        expect(U.uHmBounds.value.y).toBeCloseTo(b[1], 5);
+        expect(U.uHmBounds.value.z).toBeCloseTo(1 / (b[2] - b[0]), 8);
+        expect(U.uHmBounds.value.w).toBeCloseTo(1 / (b[3] - b[1]), 8);
+      };
 
       m.toggle('crime-heatmap', true);
       await m.sync();
-      expect(group.visible).toBe(true);
-      const meshes = group.children.filter((c): c is THREE.Mesh => (c as THREE.Mesh).isMesh);
-      expect(meshes).toHaveLength(1);
-      const mesh = meshes[0];
-      expect(mesh.renderOrder).toBe(3);
-      const pos = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
-      const uv = mesh.geometry.getAttribute('uv') as THREE.BufferAttribute;
-      expect(pos.count).toBe(257 * 257);
-      const checkBounds = (b: Bounds) => {
-        let minX = Infinity,
-          maxX = -Infinity,
-          minZ = Infinity,
-          maxZ = -Infinity,
-          minY = Infinity,
-          maxY = -Infinity,
-          minU = Infinity,
-          maxU = -Infinity,
-          minV = Infinity,
-          maxV = -Infinity;
-        const pa = pos.array as Float32Array,
-          ua = uv.array as Float32Array;
-        for (let i = 0; i < pos.count; i++) {
-          const x = pa[i * 3],
-            y = pa[i * 3 + 1],
-            z = pa[i * 3 + 2];
-          minX = Math.min(minX, x);
-          maxX = Math.max(maxX, x);
-          minY = Math.min(minY, y);
-          maxY = Math.max(maxY, y);
-          minZ = Math.min(minZ, z);
-          maxZ = Math.max(maxZ, z);
-          const tu = ua[i * 2],
-            tv = ua[i * 2 + 1];
-          minU = Math.min(minU, tu);
-          maxU = Math.max(maxU, tu);
-          minV = Math.min(minV, tv);
-          maxV = Math.max(maxV, tv);
-        }
-        expect(minX).toBeCloseTo(b[0], 3);
-        expect(maxX).toBeCloseTo(b[2], 3);
-        expect(minZ).toBeCloseTo(b[1], 3);
-        expect(maxZ).toBeCloseTo(b[3], 3);
-        expect(minY).toBeCloseTo(1, 5);
-        expect(maxY).toBeCloseTo(1, 5);
-        expect(minU).toBeCloseTo(0, 5);
-        expect(maxU).toBeCloseTo(1, 5);
-        expect(minV).toBeCloseTo(0, 5);
-        expect(maxV).toBeCloseTo(1, 5);
-      };
+      expect(U.uHmAlpha.value).toBe(1);
+      expect(m.surfaceAllocated).toBe(true);
       checkBounds(CRIME.bounds);
-      const mat = mesh.material as THREE.ShaderMaterial;
-      const tex = mat.uniforms.uMap.value as THREE.DataTexture;
+      const tex = U.uHmTex.value as THREE.DataTexture;
+      expect(tex).toBeTruthy();
       expect(tex.flipY).toBe(false);
       expect(tex.colorSpace).toBe(THREE.NoColorSpace);
       expect(tex.image.width).toBe(HEATMAP_SIZE);
@@ -1473,12 +1451,12 @@ describe('HeatmapManager surface & unavailability guards', () => {
       expect(ring.visible).toBe(true);
       expect(ring.geometry.getAttribute('position').count).toBe(48);
 
-      // switching layers rebuilds bounds/UVs on the same mesh, reuses the DataTexture and hides the ring
+      // switching layers updates U.uHmBounds, reuses the DataTexture and hides the ring
       m.toggle('noise-heatmap', true);
       await m.sync();
-      expect(group.children.filter((c) => (c as THREE.Mesh).isMesh)).toHaveLength(1);
+      expect(U.uHmAlpha.value).toBe(1);
       checkBounds(NOISE.bounds);
-      const tex2 = (mesh.material as THREE.ShaderMaterial).uniforms.uMap.value as THREE.DataTexture;
+      const tex2 = U.uHmTex.value as THREE.DataTexture;
       expect(tex2).toBe(tex);
       const noiseBytes = rasterizeNoise(NOISE, m.noiseMode, m.noiseAirport, m.noiseQuiet);
       const td2 = tex2.image.data as Uint8Array;
@@ -1493,11 +1471,13 @@ describe('HeatmapManager surface & unavailability guards', () => {
       expect(ring.visible).toBe(true);
       m.toggle('noise-heatmap', false);
       await m.sync();
-      expect(group.visible).toBe(false);
+      expect(U.uHmAlpha.value).toBe(0);
       expect(ring.visible).toBe(false);
       expect(m.shown).toBe(false);
     } finally {
       m.dispose();
+      expect(U.uHmAlpha.value).toBe(0);
+      expect(U.uHmTex.value).toBeNull();
       resetLayers();
       mf.restore();
     }

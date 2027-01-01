@@ -63,7 +63,23 @@ const FRAG =
 varying vec3 vW; varying float vAlong; varying float vMat; varying float vW8; varying float vInfo; varying float vAcross; varying vec2 vL;
 uniform vec3 uPal[41]; uniform float uMode; uniform vec2 uFarO; uniform float uMaskLo;
 uniform float uDetOn; uniform sampler2D uDetTex, uDetMask;
+uniform float uHmAlpha; uniform vec4 uHmBounds; uniform sampler2D uHmTex;
 float band(float x,float c,float w,float aa){return 1.-smoothstep(w,w+aa,abs(x-c));}
+vec3 applyHeatmap(vec3 c,vec3 N,vec3 wp){
+  if(uHmAlpha>.01){
+    vec2 huv=(wp.xz-uHmBounds.xy)*uHmBounds.zw;
+    if(huv.x>=0.&&huv.x<=1.&&huv.y>=0.&&huv.y<=1.){
+      vec4 hm=texture2D(uHmTex,huv);
+      float ha=hm.a*uHmAlpha*mix(1.,.72,uNight);
+      if(ha>.005){
+        vec3 halb=pow(max(hm.rgb,0.),vec3(2.2));
+        vec3 hc=lit(halb*.78,N,wp,1.)+halb*mix(vec3(.04),vec3(.12,.10,.09),uNight);
+        c=mix(c,hc,ha);
+      }
+    }
+  }
+  return c;
+}
 void main(){
   int m=int(vMat+.5);
   ${'' /* far tiles give way, cell by cell, to loaded near tiles */}
@@ -148,6 +164,7 @@ void main(){
       emit+=vec3(1.,.75,.5)*alb*uLamps*(.055*paveW);
     }
     c+=emit;
+    c=applyHeatmap(c,N,vW);
     if(uXray>.01) c=mix(c,c*.32+vec3(.012,.018,.026),uXray);
     gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
     return;
@@ -310,6 +327,7 @@ void main(){
     }
   }
   c+=emit;
+  c=applyHeatmap(c,N,vW);
   if(uXray>.01){ float g=max(0.,1.-abs(fract(vW.x/200.)-.5)*200./max(px*1.2,.6))*0.; c=mix(c,c*.32+vec3(.012,.018,.026),uXray); }
   gl_FragColor=vec4(fog(c,vW,cameraPosition),1.);
 }`;

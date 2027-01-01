@@ -13,8 +13,10 @@ import {
   gridCellAt,
   parseHexRamp,
   sampleBilinearGrid,
+  sampleBilinearGridWithCoverage,
   sampleRamp,
   sampleWaterCoverage,
+  smoothEdge,
   validWaterMask,
   type Bounds,
   type HeatmapWater,
@@ -121,11 +123,19 @@ export function rasterizePrices(
     const wz = minZ + ((py + 0.5) / H) * spanZ;
     for (let px = 0; px < W; px++) {
       const wx = minX + ((px + 0.5) / W) * spanX;
-      const p = sampleBilinearGrid(data.price, data.bounds, data.cols, data.rows, wx, wz);
+      const { value: p, coverage } = sampleBilinearGridWithCoverage(
+        data.price,
+        data.bounds,
+        data.cols,
+        data.rows,
+        wx,
+        wz,
+      );
       if (!(p > 0)) continue;
       const t = metric === 'vsMedian' ? normalizePriceVsMedian(p, data) : normalizePriceLog(p, data);
       const [r, g, b] = sampleRamp(PRICE_RGB, t);
-      let alpha = HEATMAP_ALPHA;
+      let alpha = HEATMAP_ALPHA * smoothEdge(coverage);
+      if (!(alpha > 0.002)) continue;
       if (water) {
         alpha *= Math.max(0, 1 - sampleWaterCoverage(water, wx, wz));
         if (!(alpha > 0.002)) continue;
@@ -176,12 +186,18 @@ export interface PricePick {
   price: number;
 }
 
-/** Grid cell at a local-metre point; null outside bounds or where the cell has no valuation. */
-export function pickPrice(data: PriceData, x: number, z: number): PricePick | null {
+/**
+ * Grid cell at a local-metre point; null outside bounds (or on unvalued cells unless `includeUnvalued` is true,
+ * in which case non-water cells inside bounds return `price: 0` so the UI can explain non-building land).
+ */
+export function pickPrice(data: PriceData, x: number, z: number, includeUnvalued = false): PricePick | null {
   const idx = gridCellAt(data.bounds, data.cols, data.rows, x, z);
   if (idx < 0) return null;
   const price = data.price[idx] ?? 0;
-  if (!(price > 0)) return null;
+  if (!(price > 0)) {
+    if (!includeUnvalued) return null;
+    if (data.water && sampleWaterCoverage(data.water, x, z) > 0.5) return null;
+  }
   const col = idx % data.cols,
     row = Math.floor(idx / data.cols);
   const cellW = (data.bounds[2] - data.bounds[0]) / data.cols,

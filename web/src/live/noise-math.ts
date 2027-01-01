@@ -14,8 +14,10 @@ import {
   gridCellAt,
   parseHexRamp,
   sampleBilinearGrid,
+  sampleBilinearGridWithCoverage,
   sampleRamp,
   sampleWaterCoverage,
+  smoothEdge,
   validWaterMask,
   type Bounds,
   type HeatmapWater,
@@ -157,43 +159,52 @@ export function rasterizeNoise(
     const wz = minZ + ((py + 0.5) / H) * spanZ;
     for (let px = 0; px < W; px++) {
       const wx = minX + ((px + 0.5) / W) * spanX;
-      const d = sampleBilinearGrid(data.day, data.bounds, data.cols, data.rows, wx, wz);
-      const n = sampleBilinearGrid(data.night, data.bounds, data.cols, data.rows, wx, wz);
+      const ds = sampleBilinearGridWithCoverage(data.day, data.bounds, data.cols, data.rows, wx, wz);
+      const ns = sampleBilinearGridWithCoverage(data.night, data.bounds, data.cols, data.rows, wx, wz);
+      const d = ds.value,
+        n = ns.value;
       const valid = mode === 'day' ? d > 0 : mode === 'night' ? n > 0 : d > 0 || n > 0;
       let r = 0,
         g = 0,
         b = 0,
         alpha = 0;
       if (valid) {
+        const cov = mode === 'day' ? ds.coverage : mode === 'night' ? ns.coverage : Math.max(ds.coverage, ns.coverage);
         [r, g, b] = sampleRamp(NOISE_RGB, noiseNormalized(d, n, mode));
-        alpha = HEATMAP_ALPHA;
+        alpha = HEATMAP_ALPHA * smoothEdge(cov);
       }
       const idx = gridCellAt(data.bounds, data.cols, data.rows, wx, wz);
       if (idx >= 0) {
         const air = showAirport ? overlayStrength(data.flags, data.cols, data.rows, idx, 1, 0.25) : 0;
         if (air > 0) {
+          const ovAlpha = HEATMAP_ALPHA * (0.55 + 0.45 * air);
           if (!(alpha > 0)) {
             r = AIRPORT_RGB[0];
             g = AIRPORT_RGB[1];
             b = AIRPORT_RGB[2];
-            alpha = HEATMAP_ALPHA * (0.55 + 0.45 * air);
+            alpha = ovAlpha;
           } else {
-            r = Math.round(r + (AIRPORT_RGB[0] - r) * air);
-            g = Math.round(g + (AIRPORT_RGB[1] - g) * air);
-            b = Math.round(b + (AIRPORT_RGB[2] - b) * air);
+            const blend = Math.max(air, 1 - alpha / HEATMAP_ALPHA);
+            r = Math.round(r + (AIRPORT_RGB[0] - r) * blend);
+            g = Math.round(g + (AIRPORT_RGB[1] - g) * blend);
+            b = Math.round(b + (AIRPORT_RGB[2] - b) * blend);
+            alpha = Math.max(alpha, ovAlpha);
           }
         }
         const quiet = showQuiet ? overlayStrength(data.flags, data.cols, data.rows, idx, 2, 0.22) : 0;
         if (quiet > 0) {
+          const ovAlpha = HEATMAP_ALPHA * (0.55 + 0.45 * quiet);
           if (!(alpha > 0)) {
             r = QUIET_RGB[0];
             g = QUIET_RGB[1];
             b = QUIET_RGB[2];
-            alpha = HEATMAP_ALPHA * (0.55 + 0.45 * quiet);
+            alpha = ovAlpha;
           } else {
-            r = Math.round(r + (QUIET_RGB[0] - r) * quiet);
-            g = Math.round(g + (QUIET_RGB[1] - g) * quiet);
-            b = Math.round(b + (QUIET_RGB[2] - b) * quiet);
+            const blend = Math.max(quiet, 1 - alpha / HEATMAP_ALPHA);
+            r = Math.round(r + (QUIET_RGB[0] - r) * blend);
+            g = Math.round(g + (QUIET_RGB[1] - g) * blend);
+            b = Math.round(b + (QUIET_RGB[2] - b) * blend);
+            alpha = Math.max(alpha, ovAlpha);
           }
         }
       }
